@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- `DEPLOYMENT.md`: new **Running in Production (PM2)** section covering starting, restarting, logs and a manual tag deploy for the `DAILY_DOSE_BOT` process, plus the gotchas (`sudo pm2` shows a different, empty process list; `PORT` in `.env` is ignored under PM2 because `ecosystem.config.js`'s `env_production` sets it first). It replaces "Manual Deployment Commands", which used `git pull origin main` + `prisma db push` (leaves the schema ahead of the migration history, so a later `migrate deploy` can fail) and the wrong process name `daily-dose`. "Deployment Workflow" now describes the tag-triggered `deploy-version.yml` and notes `deploy.yml` (push to `main`) is disabled in GitHub. Setup step 5 clones into `/var/www/html/daily-dose/`, the path both workflows `cd` into, and Monitoring/Troubleshooting use `DAILY_DOSE_BOT`.
+
 ## [1.18.4] - 2026-09-02
 
 ### Changed

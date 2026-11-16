@@ -13,7 +13,7 @@ This guide covers the setup and deployment of the Daily Dose bot to a Hetzner VP
 - [Firewall Configuration](#firewall-configuration)
 - [Nginx Reverse Proxy](#nginx-reverse-proxy)
 - [Deployment Workflow](#deployment-workflow)
-- [Manual Deployment Commands](#manual-deployment-commands)
+- [Running in Production (PM2)](#running-in-production-pm2)
 - [Monitoring](#monitoring)
 - [Troubleshooting](#troubleshooting)
 - [Security Considerations](#security-considerations)
@@ -206,10 +206,13 @@ pm2 startup
 
 ### 5. Clone your repository
 
+The deploy workflow `cd`s into `/var/www/html/daily-dose/`, so clone there, as the same user you put in `VPS_USERNAME`:
+
 ```bash
-cd /home/your-username
-git clone https://github.com/your-username/daily-dose.git
-cd daily-dose
+sudo mkdir -p /var/www/html/daily-dose
+sudo chown "$USER": /var/www/html/daily-dose
+git clone https://github.com/your-username/daily-dose.git /var/www/html/daily-dose
+cd /var/www/html/daily-dose
 ```
 
 ### 6. Install dependencies
@@ -326,30 +329,84 @@ Update your Slack app's **Request URL** in Event Subscriptions and Slash Command
 
 ## Deployment Workflow
 
-The GitHub Action will automatically:
+Production deploys run from `.github/workflows/deploy-version.yml` when a `v*.*.*` tag is pushed (`npm run release` pushes one). It:
 
-1. Run on pushes to `main` branch
-2. Install dependencies and generate Prisma client
-3. SSH to your VPS
-4. Pull latest changes
-5. Install/update dependencies
-6. Run database migrations
-7. Restart the application with PM2
-8. Perform health check
+1. Checks the tag matches `package.json`'s version, then runs lint and tests
+2. SSHes into the VPS as `VPS_USERNAME` and stops `DAILY_DOSE_BOT`
+3. Checks out the tag on a `release-<version>` branch
+4. Installs dependencies, generates the Prisma client and applies committed migrations (`npx prisma migrate deploy`)
+5. Builds the web app
+6. Pushes the Slack manifest if manifest-related files changed
+7. Starts the app with PM2 and runs `pm2 save`
+8. Checks `/health`
 
-## Manual Deployment Commands
+`.github/workflows/deploy.yml` (deploy on every push to `main`) is disabled in GitHub. Leave it off: it runs `git pull origin main` and `prisma db push`, which fight the tag checkout and the migration history above.
 
-If needed, you can deploy manually:
+## Running in Production (PM2)
+
+The app runs under PM2 as **`DAILY_DOSE_BOT`** (defined in `ecosystem.config.js`) from `/var/www/html/daily-dose/`. SSH in as the user in `VPS_USERNAME` before running anything:
 
 ```bash
-# On VPS
-cd /home/your-username/daily-dose
-git pull origin main
-npm ci
-npx prisma generate
-npx prisma db push
-pm2 restart daily-dose
+ssh your-username@your-vps-ip
+cd /var/www/html/daily-dose
 ```
+
+### Start the app
+
+```bash
+pm2 start ecosystem.config.js --env production
+pm2 save   # remember the process list for reboots
+```
+
+`--env production` is required: without it PM2 uses the `env` block, which sets `NODE_ENV=development` and a different port.
+
+After a reboot, `pm2 startup` (VPS setup step 4) brings it back. If it didn't, run `pm2 resurrect`.
+
+### Everyday commands
+
+```bash
+pm2 status                            # up or down, restart count, memory
+pm2 restart DAILY_DOSE_BOT            # restart; the app re-reads .env on boot
+pm2 stop DAILY_DOSE_BOT
+pm2 logs DAILY_DOSE_BOT               # live logs
+pm2 logs DAILY_DOSE_BOT --lines 200   # recent history
+pm2 monit                             # live CPU and memory
+```
+
+Logs are also written to `logs/out.log`, `logs/err.log` and `logs/combined.log`, so `tail -f logs/err.log` works too.
+
+### Gotchas
+
+- **Never use `sudo pm2`.** Each Linux user has its own PM2, so `sudo pm2 status` shows an empty list and the bot looks gone.
+- **`PORT` in `.env` is ignored under PM2.** PM2 sets `PORT` from `env_production` in `ecosystem.config.js` (`3090`, unless `PORT` was exported in the shell that ran `pm2 start`), and dotenv doesn't override a variable that's already set. Check which port is live with `curl -s localhost:3090/health`; Nginx's `proxy_pass`, the firewall rule and the `APP_PORT` secret must all match it. To change the port, edit `ecosystem.config.js`, then run `pm2 delete DAILY_DOSE_BOT && pm2 start ecosystem.config.js --env production && pm2 save`. A plain `pm2 restart` keeps the old value.
+- **The checkout sits on a `release-<version>` branch**, not `main`, after a tag deploy.
+
+### Deploy a release by hand
+
+Prefer pushing a tag. Use this only when the GitHub Action can't run; it repeats what the workflow does:
+
+```bash
+cd /var/www/html/daily-dose
+pm2 stop DAILY_DOSE_BOT
+
+# Replace v1.18.4 with the tag to deploy; the branch name drops the "v"
+git fetch --all --tags --force
+git checkout -B release-1.18.4 tags/v1.18.4
+
+npm ci --production
+npx prisma generate
+npx prisma migrate deploy
+
+cd web && npm ci && npm run build && cd ..
+
+# Only if the release changed slash commands, scopes or OAuth redirect URLs
+node scripts/updateSlackManifest.js
+
+pm2 start ecosystem.config.js --env production || pm2 restart DAILY_DOSE_BOT
+pm2 save
+```
+
+Don't swap in `git pull origin main` or `npx prisma db push`. `db push` changes the schema without recording a migration, so the next tag deploy's `migrate deploy` can fail on changes that are already there.
 
 ## Monitoring
 
@@ -357,7 +414,7 @@ pm2 restart daily-dose
 
 ```bash
 pm2 status
-pm2 logs daily-dose
+pm2 logs DAILY_DOSE_BOT
 ```
 
 ### View health check
@@ -369,7 +426,7 @@ curl http://localhost:3000/health
 ### Monitor logs
 
 ```bash
-pm2 logs daily-dose --lines 100
+pm2 logs DAILY_DOSE_BOT --lines 100
 ```
 
 ## Troubleshooting
@@ -389,7 +446,7 @@ pm2 logs daily-dose --lines 100
    - Ensure database is accessible from VPS
 
 4. **PM2 app not starting**
-   - Check logs: `pm2 logs daily-dose`
+   - Check logs: `pm2 logs DAILY_DOSE_BOT`
    - Verify all environment variables are set
    - Ensure Prisma client is generated: `npx prisma generate`
 
