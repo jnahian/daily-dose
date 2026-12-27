@@ -51,6 +51,12 @@ High-leverage footguns specific to this repo. Read before editing:
   - Supports `--dry-run` for previewing without sending
   - Remind specific team: `node scripts/sendManualStandup.js remind "Team Name"`
   - Remind all teams: `node scripts/sendManualStandup.js remind --all` (with confirmation)
+- `npm run release:dm -- [active|mcp|all]` - One-off: DM a user-facing release note (a `changelog.json` entry) to users from the bot (the `--` separator is required so npm forwards the arguments)
+  - Audiences: `active` (members of an active team), `mcp` (a live MCP connection or personal token), `all` (every user). Asks which one when omitted
+  - Supports `--version X.Y.Z` for a specific entry (default: the latest)
+  - Supports `--dry-run` to list the recipients without sending
+  - Supports `--yes` / `-y` to skip the confirmation prompt
+  - Records nothing, so a second run sends again
 - `npm run slack:info` - View Slack team information
 - `npm run team:members [team-name] [date]` - Check active team members and reminder eligibility
 - `npm run team:promote` - Promote team member to admin

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/sendReleaseNoteDm.js` (`npm run release:dm -- [active|mcp|all]`): a one-off script that DMs a `web/src/data/changelog.json` entry to users from the bot, reusing `createChangelogBroadcastBlocks()`. Audiences: `active` (an active membership of an active, approved team), `mcp` (a non-revoked OAuth grant whose refresh token has not expired, or a live `ddm_` token), `all` (every non-deleted user); with no audience it prompts for one. `--version X.Y.Z` picks an entry (default: latest), `--dry-run` lists recipients without sending, `--yes` skips the confirmation. It sends sequentially with a 1.2 s gap, reports failures per user, and records nothing, so a second run sends again. Unlike the on-deploy channel broadcast it does not touch `lastBroadcastVersion`. Covered by `test/scripts/sendReleaseNoteDm.test.js`.
+
 ### Removed
 
 - Dropped `oauth_tokens.access_token_hash` and `oauth_tokens.access_token_expires_at`, with the column's unique index and plain index (migration `20261227140000_drop_unused_oauth_token_columns`). Nothing has read or written them since 1.18.5 moved access tokens to `oauth_access_tokens`. Irreversible: the old hashes are deleted, and code from 1.18.4 or earlier can no longer run against the database.

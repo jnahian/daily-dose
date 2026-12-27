@@ -21,6 +21,7 @@
     "manifest:export": "node scripts/updateSlackManifest.js --export",
     "standup:trigger": "node scripts/triggerStandup.js",
     "standup:post": "node scripts/sendManualStandup.js",
+    "release:dm": "node scripts/sendReleaseNoteDm.js",
     "slack:info": "node scripts/viewSlackTeamInfo.js",
     "team:members": "node scripts/check-team-members.js",
     "team:promote": "node scripts/promoteTeamMember.js",
