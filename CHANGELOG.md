@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- Dropped `oauth_tokens.access_token_hash` and `oauth_tokens.access_token_expires_at`, with the column's unique index and plain index (migration `20261227140000_drop_unused_oauth_token_columns`). Nothing has read or written them since 1.18.5 moved access tokens to `oauth_access_tokens`. Irreversible: the old hashes are deleted, and code from 1.18.4 or earlier can no longer run against the database.
+
 ## [1.18.5] - 2026-12-27
 
 ### Fixed
