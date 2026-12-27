@@ -1,4 +1,4 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useLayoutEffect } from "react";
 import { Routes, Route, useLocation, Navigate } from "react-router";
 import { AnimatePresence } from "framer-motion";
 import { ThemeProvider } from "./context/ThemeContext";
@@ -39,28 +39,36 @@ function App() {
   const location = useLocation();
   const isAdminRoute = location.pathname === '/admin' || location.pathname.startsWith('/admin/');
 
+  // Scopes the Hovera theme (src/admin-theme.css) to the admin panel. It sits on
+  // <html> because dialogs and menus portal to <body>, outside any wrapper.
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle('admin', isAdminRoute);
+  }, [isAdminRoute]);
+
   if (isAdminRoute) {
     return (
-      <Suspense fallback={<Loading />}>
-        <Routes location={location}>
-          <Route path="/admin/login" element={<AdminLogin />} />
-          <Route path="/admin" element={<AdminLayout />}>
-            <Route index element={<Navigate to="/admin/dashboard" replace />} />
-            <Route path="dashboard" element={<AdminDashboard />} />
-            <Route path="organizations" element={<AdminOrganizations />} />
-            <Route path="teams" element={<AdminTeams />} />
-            <Route path="approvals" element={<AdminApprovals />} />
-            <Route path="members" element={<AdminMembers />} />
-            <Route path="standups" element={<AdminStandups />} />
-            <Route path="holidays" element={<AdminHolidays />} />
-            <Route path="scheduler" element={<AdminScheduler />} />
-            <Route path="zoho" element={<AdminZoho />} />
-            <Route path="activity" element={<AdminActivity />} />
-            <Route path="mcp-usage" element={<AdminMcpUsage />} />
-            <Route path="tokens" element={<AdminTokens />} />
-          </Route>
-        </Routes>
-      </Suspense>
+      <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
+        <Suspense fallback={<Loading />}>
+          <Routes location={location}>
+            <Route path="/admin/login" element={<AdminLogin />} />
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route index element={<Navigate to="/admin/dashboard" replace />} />
+              <Route path="dashboard" element={<AdminDashboard />} />
+              <Route path="organizations" element={<AdminOrganizations />} />
+              <Route path="teams" element={<AdminTeams />} />
+              <Route path="approvals" element={<AdminApprovals />} />
+              <Route path="members" element={<AdminMembers />} />
+              <Route path="standups" element={<AdminStandups />} />
+              <Route path="holidays" element={<AdminHolidays />} />
+              <Route path="scheduler" element={<AdminScheduler />} />
+              <Route path="zoho" element={<AdminZoho />} />
+              <Route path="activity" element={<AdminActivity />} />
+              <Route path="mcp-usage" element={<AdminMcpUsage />} />
+              <Route path="tokens" element={<AdminTokens />} />
+            </Route>
+          </Routes>
+        </Suspense>
+      </ThemeProvider>
     );
   }
 

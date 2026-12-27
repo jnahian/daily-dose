@@ -4,6 +4,13 @@ import { DataTable } from '../../components/admin/DataTable';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { AdminModal } from '../../components/admin/AdminModal';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Page, PageActions, PageHeader, PageTitle } from '@/components/ui/page';
 
 interface Team {
   id: string;
@@ -180,17 +187,16 @@ export default function AdminTeams() {
   };
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-semibold text-white">Teams</h1>
-        <button
-          onClick={openCreate}
-          className="flex items-center gap-2 px-3 py-2 bg-[#00CFFF] hover:bg-[#00CFFF]/90 text-black text-sm font-semibold rounded-lg transition-colors"
-        >
-          <Plus size={15} />
-          New Team
-        </button>
-      </div>
+    <Page>
+      <PageHeader>
+        <PageTitle>Teams</PageTitle>
+        <PageActions>
+          <Button onClick={openCreate}>
+            <Plus />
+            New Team
+          </Button>
+        </PageActions>
+      </PageHeader>
 
       {/* Keyed on the org so switching orgs clears the search box and page,
           instead of filtering the new org's rows by the old org's query. */}
@@ -215,32 +221,38 @@ export default function AdminTeams() {
           {
             key: 'actions', label: '', searchable: false,
             render: (t) => (
-              <div className="flex items-center gap-3">
-                <button
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
                   onClick={(e) => { e.stopPropagation(); openEdit(t); }}
-                  className="text-white/40 hover:text-[#00CFFF] transition-colors"
+                  className="text-muted-foreground hover:text-link"
                   title="Edit"
                 >
-                  <Pencil size={14} />
-                </button>
-                <button
+                  <Pencil />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
                   onClick={(e) => { e.stopPropagation(); openMigrate(t); }}
                   disabled={teams.length < 2 || t.status === 'PENDING'}
-                  className="text-white/40 hover:text-[#00CFFF] transition-colors disabled:opacity-30 disabled:hover:text-white/40"
+                  className="text-muted-foreground hover:text-link disabled:pointer-events-auto disabled:hover:bg-transparent disabled:hover:text-disabled-foreground"
                   title={t.status === 'PENDING' ? 'Awaiting approval' : 'Migrate Members'}
                 >
-                  <ArrowRightLeft size={14} />
-                </button>
+                  <ArrowRightLeft />
+                </Button>
                 {/* Soft-deleting a pending team hides it from Approvals and
                     permanently blocks its channel — reject it instead. */}
-                <button
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
                   onClick={(e) => { e.stopPropagation(); openDelete(t); }}
                   disabled={t.status === 'PENDING'}
-                  className="text-white/40 hover:text-red-400 transition-colors disabled:opacity-30 disabled:hover:text-white/40"
+                  className="text-muted-foreground hover:text-destructive disabled:pointer-events-auto disabled:hover:bg-transparent disabled:hover:text-disabled-foreground"
                   title={t.status === 'PENDING' ? 'Reject from Approvals instead' : 'Delete'}
                 >
-                  <Trash2 size={14} />
-                </button>
+                  <Trash2 />
+                </Button>
               </div>
             )
           }
@@ -255,78 +267,67 @@ export default function AdminTeams() {
         onClose={() => setModal(null)}
         title={modal?.type === 'edit' ? `Edit — ${(modal as { type: 'edit'; team: Team }).team.name}` : 'New Team'}
       >
-        <div className="space-y-4">
-          <div>
-            <label className="block text-xs text-white/50 mb-1">Name <span className="text-red-400">*</span></label>
-            <input
-              className="w-full bg-[#0d1117] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00CFFF]/50"
+        <FieldGroup>
+          <Field>
+            <FieldLabel className="gap-1">Name <span className="text-critical-icon">*</span></FieldLabel>
+            <Input
               value={form.name}
               onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
               placeholder="Engineering"
             />
-          </div>
+          </Field>
           {modal?.type === 'create' && (
-            <div>
-              <label className="block text-xs text-white/50 mb-1">Channel Name <span className="text-red-400">*</span></label>
-              <input
-                className="w-full bg-[#0d1117] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00CFFF]/50"
+            <Field>
+              <FieldLabel className="gap-1">Channel Name <span className="text-critical-icon">*</span></FieldLabel>
+              <Input
                 value={form.channelName}
                 onChange={e => setForm(f => ({ ...f, channelName: e.target.value }))}
                 placeholder="#engineering"
               />
-              <p className="text-xs text-white/30 mt-1">Channel name will be resolved to a Slack channel ID.</p>
-            </div>
+              <FieldDescription>Channel name will be resolved to a Slack channel ID.</FieldDescription>
+            </Field>
           )}
-          <div>
-            <label className="block text-xs text-white/50 mb-1">Standup Time <span className="text-red-400">*</span></label>
-            <input
-              className="w-full bg-[#0d1117] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00CFFF]/50"
+          <Field>
+            <FieldLabel className="gap-1">Standup Time <span className="text-critical-icon">*</span></FieldLabel>
+            <Input
               value={form.standupTime}
               onChange={e => setForm(f => ({ ...f, standupTime: e.target.value }))}
               placeholder="09:00"
             />
-          </div>
-          <div>
-            <label className="block text-xs text-white/50 mb-1">Posting Time <span className="text-red-400">*</span></label>
-            <input
-              className="w-full bg-[#0d1117] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00CFFF]/50"
+          </Field>
+          <Field>
+            <FieldLabel className="gap-1">Posting Time <span className="text-critical-icon">*</span></FieldLabel>
+            <Input
               value={form.postingTime}
               onChange={e => setForm(f => ({ ...f, postingTime: e.target.value }))}
               placeholder="10:00"
             />
-          </div>
-          <div>
-            <label className="block text-xs text-white/50 mb-1">Timezone <span className="text-red-400">*</span></label>
-            <input
-              className="w-full bg-[#0d1117] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00CFFF]/50"
+          </Field>
+          <Field>
+            <FieldLabel className="gap-1">Timezone <span className="text-critical-icon">*</span></FieldLabel>
+            <Input
               value={form.timezone}
               onChange={e => setForm(f => ({ ...f, timezone: e.target.value }))}
               placeholder="America/New_York"
             />
-          </div>
+          </Field>
           {modal?.type === 'edit' && (
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
+            <Label className="w-fit cursor-pointer font-normal">
+              <Checkbox
                 checked={form.isActive}
-                onChange={e => setForm(f => ({ ...f, isActive: e.target.checked }))}
-                className="w-4 h-4 accent-[#00CFFF]"
+                onCheckedChange={v => setForm(f => ({ ...f, isActive: v === true }))}
               />
-              <span className="text-sm text-white/70">Active</span>
-            </label>
+              <span>Active</span>
+            </Label>
           )}
-          {error && <p className="text-red-400 text-xs">{error}</p>}
+          {error && <FieldError>{error}</FieldError>}
           <div className="flex justify-end gap-2 pt-1">
-            <button onClick={() => setModal(null)} className="px-4 py-2 text-sm text-white/50 hover:text-white transition-colors">Cancel</button>
-            <button
-              onClick={handleSave}
-              disabled={saving}
-              className="px-4 py-2 bg-[#00CFFF] hover:bg-[#00CFFF]/90 text-black text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
-            >
+            <Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button>
+            <Button onClick={handleSave} disabled={saving}>
               {saving ? 'Saving…' : modal?.type === 'edit' ? 'Save Changes' : 'Create'}
-            </button>
+            </Button>
           </div>
-        </div>
+        </FieldGroup>
       </AdminModal>
 
       {/* Delete Confirmation Modal */}
@@ -335,22 +336,18 @@ export default function AdminTeams() {
         onClose={() => setModal(null)}
         title="Delete Team"
       >
-        <div className="space-y-4">
-          <p className="text-sm text-white/70">
-            Are you sure you want to delete <span className="text-white font-medium">{modal?.type === 'delete' ? modal.team.name : ''}</span>? The team will be soft-deleted and hidden from the admin panel.
+        <FieldGroup>
+          <p className="text-sm text-muted-foreground">
+            Are you sure you want to delete <span className="text-foreground font-medium">{modal?.type === 'delete' ? modal.team.name : ''}</span>? The team will be soft-deleted and hidden from the admin panel.
           </p>
-          {error && <p className="text-red-400 text-xs">{error}</p>}
+          {error && <FieldError>{error}</FieldError>}
           <div className="flex justify-end gap-2">
-            <button onClick={() => setModal(null)} className="px-4 py-2 text-sm text-white/50 hover:text-white transition-colors">Cancel</button>
-            <button
-              onClick={handleDelete}
-              disabled={saving}
-              className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
-            >
+            <Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button>
+            <Button variant="destructive" onClick={handleDelete} disabled={saving}>
               {saving ? 'Deleting…' : 'Delete'}
-            </button>
+            </Button>
           </div>
-        </div>
+        </FieldGroup>
       </AdminModal>
 
       {/* Migrate Members Modal */}
@@ -360,59 +357,51 @@ export default function AdminTeams() {
         title={modal?.type === 'migrate' ? `Migrate Members — ${modal.team.name}` : 'Migrate Members'}
       >
         {modal?.type === 'migrate' && (
-          <div className="space-y-4">
-            <p className="text-sm text-white/70">
+          <FieldGroup>
+            <p className="text-sm text-muted-foreground">
               Move {modal.team.memberCount} active member{modal.team.memberCount === 1 ? '' : 's'} from{' '}
-              <span className="text-white font-medium">{modal.team.name}</span> to another team.
+              <span className="text-foreground font-medium">{modal.team.name}</span> to another team.
             </p>
-            <div>
-              <label className="block text-xs text-white/50 mb-1">Target Team <span className="text-red-400">*</span></label>
-              <select
-                className="w-full bg-[#0d1117] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00CFFF]/50"
+            <Field>
+              <FieldLabel className="gap-1">Target Team <span className="text-critical-icon">*</span></FieldLabel>
+              <NativeSelect
+                className="w-full"
                 value={migrateForm.targetTeamId}
                 onChange={e => setMigrateForm(f => ({ ...f, targetTeamId: e.target.value }))}
               >
-                <option value="">Select a team…</option>
+                <NativeSelectOption value="">Select a team…</NativeSelectOption>
                 {teams.filter(t => t.id !== modal.team.id && t.isActive && t.status === 'ACTIVE').map(t => (
-                  <option key={t.id} value={t.id}>{t.name}</option>
+                  <NativeSelectOption key={t.id} value={t.id}>{t.name}</NativeSelectOption>
                 ))}
-              </select>
-            </div>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
+              </NativeSelect>
+            </Field>
+            <Label className="cursor-pointer font-normal leading-5">
+              <Checkbox
                 checked={migrateForm.keepSource}
-                onChange={e => setMigrateForm(f => ({ ...f, keepSource: e.target.checked }))}
-                className="w-4 h-4 accent-[#00CFFF]"
+                onCheckedChange={v => setMigrateForm(f => ({ ...f, keepSource: v === true }))}
               />
-              <span className="text-sm text-white/70">Keep members on the source team (copy instead of move)</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
+              <span>Keep members on the source team (copy instead of move)</span>
+            </Label>
+            <Label className="cursor-pointer font-normal leading-5">
+              <Checkbox
                 checked={migrateForm.resetRole}
-                onChange={e => setMigrateForm(f => ({ ...f, resetRole: e.target.checked }))}
-                className="w-4 h-4 accent-[#00CFFF]"
+                onCheckedChange={v => setMigrateForm(f => ({ ...f, resetRole: v === true }))}
               />
-              <span className="text-sm text-white/70">Add everyone to the target team as a regular member (ignore admin role)</span>
-            </label>
-            <p className="text-xs text-white/30">
+              <span>Add everyone to the target team as a regular member (ignore admin role)</span>
+            </Label>
+            <p className="text-xs text-muted-foreground">
               Members already active on the target team are skipped, not duplicated. Standup history stays with the original team.
             </p>
-            {error && <p className="text-red-400 text-xs">{error}</p>}
+            {error && <FieldError>{error}</FieldError>}
             <div className="flex justify-end gap-2 pt-1">
-              <button onClick={() => setModal(null)} className="px-4 py-2 text-sm text-white/50 hover:text-white transition-colors">Cancel</button>
-              <button
-                onClick={handleMigrate}
-                disabled={saving}
-                className="px-4 py-2 bg-[#00CFFF] hover:bg-[#00CFFF]/90 text-black text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
-              >
+              <Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button>
+              <Button onClick={handleMigrate} disabled={saving}>
                 {saving ? 'Migrating…' : 'Migrate'}
-              </button>
+              </Button>
             </div>
-          </div>
+          </FieldGroup>
         )}
       </AdminModal>
-    </div>
+    </Page>
   );
 }

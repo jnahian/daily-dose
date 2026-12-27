@@ -1,3 +1,7 @@
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+
 export default function AdminLogin() {
   const params = new URLSearchParams(window.location.search);
   const error = params.get('error');
@@ -11,31 +15,34 @@ export default function AdminLogin() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0f16] flex items-center justify-center p-4">
-      <div className="bg-[#161b22] border border-white/10 rounded-2xl p-8 w-full max-w-sm text-center">
-        <div className="mb-6">
-          <img src="/logo.png" alt="Daily Dose" className="w-16 h-16 mx-auto mb-3 rounded-2xl" />
-          <span className="text-[#00CFFF] font-bold text-2xl">Daily Dose</span>
-          <p className="text-white/40 text-sm mt-1">Admin Dashboard</p>
-        </div>
-
-        {error && (
-          <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400 text-sm">
-            {errorMessages[error] || 'An error occurred. Please try again.'}
+    <div className="min-h-svh bg-background text-foreground flex items-center justify-center p-4">
+      <Card className="w-full max-w-sm text-center [--card-spacing:--spacing(8)]">
+        <CardContent>
+          <div className="mb-6">
+            <img src="/logo.png" alt="Daily Dose" className="w-16 h-16 mx-auto mb-3 rounded-2xl" />
+            <span className="text-foreground font-bold text-2xl">Daily Dose</span>
+            <p className="text-muted-foreground text-sm mt-1">Admin Dashboard</p>
           </div>
-        )}
 
-        <a
-          href="/api/admin/auth/slack"
-          className="flex items-center justify-center gap-3 w-full px-4 py-3 bg-[#00CFFF] hover:bg-[#00CFFF]/90 text-black font-semibold rounded-xl transition-colors text-sm"
-        >
-          Sign in with Slack
-        </a>
+          {error && (
+            <Alert variant="destructive" className="mb-4">
+              <AlertDescription>
+                {errorMessages[error] || 'An error occurred. Please try again.'}
+              </AlertDescription>
+            </Alert>
+          )}
 
-        <p className="mt-4 text-xs text-white/20">
-          Only organization admins and super admins can access this dashboard.
-        </p>
-      </div>
+          <Button asChild size="lg" className="w-full">
+            <a href="/api/admin/auth/slack">
+              Sign in with Slack
+            </a>
+          </Button>
+
+          <p className="mt-4 text-xs text-subtle">
+            Only organization admins and super admins can access this dashboard.
+          </p>
+        </CardContent>
+      </Card>
     </div>
   );
 }

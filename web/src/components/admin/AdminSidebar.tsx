@@ -1,8 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
-import { NavLink } from 'react-router';
+import { NavLink, useLocation } from 'react-router';
 import { LayoutDashboard, Building2, Users, MessageSquare, CalendarDays, Clock, Activity, Key, BarChart3, ClipboardCheck, RefreshCw } from 'lucide-react';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
 import { PENDING_TEAMS_CHANGED_EVENT } from '../../utils/adminEvents';
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
+} from '@/components/ui/sidebar';
 
 const navItems = [
   { to: '/admin/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
@@ -21,6 +33,7 @@ const navItems = [
 
 export function AdminSidebar() {
   const { isSuperAdmin, activeOrgId } = useAdminAuth();
+  const { pathname } = useLocation();
   const [pendingCount, setPendingCount] = useState(0);
 
   const loadPendingCount = useCallback(async () => {
@@ -41,42 +54,45 @@ export function AdminSidebar() {
   }, [loadPendingCount]);
 
   return (
-    <aside className="w-56 bg-[#0d1117] border-r border-white/10 flex flex-col h-screen sticky top-0">
-      <div className="px-4 py-5 border-b border-white/10 flex items-center gap-3">
-        <img src="/logo.png" alt="Daily Dose" className="w-8 h-8 rounded-lg shrink-0" />
-        <div>
-          <span className="text-[#00CFFF] font-bold text-sm tracking-tight">Daily Dose</span>
-          <span className="text-white/40 text-xs ml-1">Admin</span>
+    <Sidebar variant="inset" collapsible="icon">
+      <SidebarHeader>
+        <div className="flex items-center gap-2.5 px-1 py-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+          <img src="/logo.png" alt="Daily Dose" className="size-7 rounded-lg shrink-0" />
+          <div className="truncate group-data-[collapsible=icon]:hidden">
+            <span className="text-sidebar-primary font-semibold text-sm">Daily Dose</span>
+            <span className="text-sidebar-muted text-xs ml-1.5">Admin</span>
+          </div>
         </div>
-      </div>
-      <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
-        {navItems
-          .filter(item => !item.superAdminOnly || isSuperAdmin)
-          .map(({ to, icon: Icon, label, badge }) => (
-            <NavLink
-              key={to}
-              to={to}
-              className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors ${
-                  isActive
-                    ? 'bg-[#00CFFF]/10 text-[#00CFFF]'
-                    : 'text-white/60 hover:text-white hover:bg-white/5'
-                }`
-              }
-            >
-              <Icon size={16} />
-              <span className="flex-1">{label}</span>
-              {badge === 'pendingTeams' && pendingCount > 0 && (
-                <span
-                  className="min-w-[18px] px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 text-[11px] font-semibold text-center"
-                  aria-label={`${pendingCount} pending team approval${pendingCount === 1 ? '' : 's'}`}
-                >
-                  {pendingCount}
-                </span>
-              )}
-            </NavLink>
-          ))}
-      </nav>
-    </aside>
+      </SidebarHeader>
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {navItems
+                .filter(item => !item.superAdminOnly || isSuperAdmin)
+                .map(({ to, icon: Icon, label, badge }) => (
+                  <SidebarMenuItem key={to}>
+                    <SidebarMenuButton asChild isActive={pathname === to || pathname.startsWith(`${to}/`)} tooltip={label}>
+                      <NavLink to={to}>
+                        <Icon />
+                        <span>{label}</span>
+                      </NavLink>
+                    </SidebarMenuButton>
+                    {badge === 'pendingTeams' && pendingCount > 0 && (
+                      <SidebarMenuBadge
+                        className="bg-warning text-warning-foreground peer-hover/menu-button:text-warning-foreground peer-data-active/menu-button:text-warning-foreground"
+                        aria-label={`${pendingCount} pending team approval${pendingCount === 1 ? '' : 's'}`}
+                      >
+                        {pendingCount}
+                      </SidebarMenuBadge>
+                    )}
+                  </SidebarMenuItem>
+                ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+      <SidebarRail />
+    </Sidebar>
   );
 }

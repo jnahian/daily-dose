@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { UploadCloud, AlertTriangle } from 'lucide-react';
 import { AdminModal } from './AdminModal';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 interface PreviewItem {
   date: string;
@@ -15,10 +20,10 @@ const STATUS_LABEL: Record<PreviewItem['status'], string> = {
   unchanged: 'Unchanged',
 };
 
-const STATUS_CLASS: Record<PreviewItem['status'], string> = {
-  new: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-  update: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-  unchanged: 'bg-white/5 text-white/40 border-white/10',
+const STATUS_VARIANT: Record<PreviewItem['status'], 'success' | 'warning' | 'secondary'> = {
+  new: 'success',
+  update: 'warning',
+  unchanged: 'secondary',
 };
 
 interface ImportHolidaysModalProps {
@@ -145,28 +150,29 @@ export function ImportHolidaysModal({ isOpen, onClose, orgId, onImported }: Impo
     <AdminModal isOpen={isOpen} onClose={handleClose} title="Import Holidays">
       {step === 'select' && (
         <div className="space-y-4">
-          <p className="text-sm text-white/60">
+          <p className="text-sm text-muted-foreground">
             Upload a Zoho People holiday export (.xls, .xlsx, or .csv). Multi-day holidays are expanded into one entry per day.
           </p>
-          <label className="flex flex-col items-center justify-center gap-2 border border-dashed border-white/15 rounded-lg py-8 cursor-pointer hover:border-[#00CFFF]/50 transition-colors">
-            <UploadCloud size={22} className="text-white/40" />
-            <span className="text-sm text-white/60">{loading ? 'Reading file…' : 'Click to choose a file'}</span>
+          <label className="flex flex-col items-center justify-center gap-2 border border-dashed border-border rounded-(--radius-control) py-8 cursor-pointer hover:bg-muted has-focus-visible:border-ring transition-colors">
+            <UploadCloud size={22} className="text-muted-foreground" />
+            <span className="text-sm text-muted-foreground">{loading ? 'Reading file…' : 'Click to choose a file'}</span>
             <input
               ref={fileInputRef}
               type="file"
               accept=".xls,.xlsx,.csv"
-              className="hidden"
+              className="sr-only"
               disabled={loading}
               onChange={handleFileChange}
             />
           </label>
           {error && (
-            <p className="flex items-start gap-2 text-sm text-red-400">
-              <AlertTriangle size={14} className="mt-0.5 shrink-0" /> {error}
-            </p>
+            <Alert variant="destructive">
+              <AlertTriangle />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
           )}
           {warnings.length > 0 && (
-            <ul className="text-xs text-amber-400/80 space-y-1">
+            <ul className="text-xs text-warning-icon space-y-1">
               {warnings.map((w, i) => <li key={i}>• {w}</li>)}
             </ul>
           )}
@@ -176,89 +182,90 @@ export function ImportHolidaysModal({ isOpen, onClose, orgId, onImported }: Impo
       {step === 'review' && (
         <div className="space-y-4">
           {warnings.length > 0 && (
-            <div className="bg-amber-500/5 border border-amber-500/20 rounded-lg px-3 py-2">
-              <p className="text-xs text-amber-400 font-medium mb-1">{warnings.length} row(s) skipped</p>
-              <ul className="text-xs text-amber-400/70 space-y-0.5 max-h-20 overflow-y-auto">
-                {warnings.map((w, i) => <li key={i}>• {w}</li>)}
-              </ul>
-            </div>
+            <Alert variant="warning">
+              <AlertTitle className="text-xs mb-1">{warnings.length} row(s) skipped</AlertTitle>
+              <AlertDescription>
+                <ul className="text-xs space-y-0.5 max-h-20 overflow-y-auto">
+                  {warnings.map((w, i) => <li key={i}>• {w}</li>)}
+                </ul>
+              </AlertDescription>
+            </Alert>
           )}
 
           <div className="flex items-center justify-between">
-            <label className="flex items-center gap-2 text-xs text-white/60">
-              <input ref={selectAllRef} type="checkbox" checked={allSelected} onChange={toggleAll} />
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <input ref={selectAllRef} type="checkbox" checked={allSelected} onChange={toggleAll} className="size-4 accent-primary" />
               Select all
             </label>
-            <span className="text-xs text-white/40">{selected.size} of {items.length} selected</span>
+            <span className="text-xs text-muted-foreground tabular-nums">{selected.size} of {items.length} selected</span>
           </div>
 
-          <div className="border border-white/10 rounded-lg max-h-72 overflow-y-auto">
-            <table className="w-full text-sm">
-              <thead className="sr-only">
-                <tr>
-                  <th scope="col">Include</th>
-                  <th scope="col">Date</th>
-                  <th scope="col">Holiday</th>
-                  <th scope="col">Status</th>
-                </tr>
-              </thead>
-              <tbody>
+          <div className="border border-border rounded-(--radius-control) max-h-72 overflow-y-auto">
+            <Table>
+              <TableHeader className="sr-only">
+                <TableRow>
+                  <TableHead scope="col">Include</TableHead>
+                  <TableHead scope="col">Date</TableHead>
+                  <TableHead scope="col">Holiday</TableHead>
+                  <TableHead scope="col">Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {items.map((item) => (
-                  <tr key={item.date} className="border-b border-white/5 last:border-0">
-                    <td className="px-3 py-2 w-8">
-                      <input
-                        type="checkbox"
+                  <TableRow key={item.date} className="hover:bg-transparent">
+                    <TableCell>
+                      <Checkbox
                         aria-label={`Import ${item.name} on ${item.date}`}
                         checked={selected.has(item.date)}
-                        onChange={() => toggle(item.date)}
+                        onCheckedChange={() => toggle(item.date)}
                       />
-                    </td>
-                    <td className="px-3 py-2 text-white/70 whitespace-nowrap">{item.date}</td>
-                    <td className="px-3 py-2 text-white">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground tabular-nums">{item.date}</TableCell>
+                    <TableCell className="whitespace-normal">
                       {item.name}
-                      {item.description && <div className="text-xs text-white/40">{item.description}</div>}
-                    </td>
-                    <td className="px-3 py-2 text-right">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs border font-medium ${STATUS_CLASS[item.status]}`}>
+                      {item.description && <div className="text-xs text-muted-foreground">{item.description}</div>}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Badge variant={STATUS_VARIANT[item.status]}>
                         {STATUS_LABEL[item.status]}
-                      </span>
-                    </td>
-                  </tr>
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
 
           {error && (
-            <p className="flex items-start gap-2 text-sm text-red-400">
-              <AlertTriangle size={14} className="mt-0.5 shrink-0" /> {error}
-            </p>
+            <Alert variant="destructive">
+              <AlertTriangle />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
           )}
 
-          <div className="flex justify-end gap-3 pt-2">
-            <button onClick={reset} className="px-4 py-2 text-sm text-white/50 hover:text-white transition-colors">Back</button>
-            <button
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="ghost" onClick={reset}>Back</Button>
+            <Button
               onClick={importSelected}
               disabled={loading || selected.size === 0}
-              className="px-4 py-2 text-sm bg-[#00CFFF] text-black font-medium rounded-lg hover:bg-[#00CFFF]/90 transition-colors disabled:opacity-50"
             >
               {loading ? 'Importing…' : `Import ${selected.size} Holiday${selected.size === 1 ? '' : 's'}`}
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {step === 'done' && summary && (
         <div className="space-y-4">
-          <p className="text-sm text-white/70">
-            Imported successfully — <span className="text-emerald-400 font-medium">{summary.created} created</span>
-            {summary.updated > 0 && <>, <span className="text-amber-400 font-medium">{summary.updated} updated</span></>}
-            {summary.skipped > 0 && <>, <span className="text-white/50">{summary.skipped} skipped</span></>}.
+          <p className="text-sm text-foreground">
+            Imported successfully — <span className="text-success-icon font-medium">{summary.created} created</span>
+            {summary.updated > 0 && <>, <span className="text-warning-icon font-medium">{summary.updated} updated</span></>}
+            {summary.skipped > 0 && <>, <span className="text-muted-foreground">{summary.skipped} skipped</span></>}.
           </p>
           <div className="flex justify-end">
-            <button onClick={handleClose} className="px-4 py-2 text-sm bg-[#00CFFF] text-black font-medium rounded-lg hover:bg-[#00CFFF]/90 transition-colors">
+            <Button onClick={handleClose}>
               Done
-            </button>
+            </Button>
           </div>
         </div>
       )}

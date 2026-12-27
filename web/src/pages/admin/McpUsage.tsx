@@ -10,6 +10,12 @@ import {
   YAxis,
 } from 'recharts';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Empty, EmptyDescription } from '@/components/ui/empty';
+import { Page, PageActions, PageHeader, PageTitle } from '@/components/ui/page';
+import { Spinner } from '@/components/ui/spinner';
 
 interface UsageRow {
   user: string;
@@ -17,11 +23,10 @@ interface UsageRow {
   count: number;
 }
 
-// Validated against the admin surface (#161b22) with the dataviz palette
-// validator: lightness band, chroma floor, CVD separation, contrast all pass.
+// The Hovera theme's categorical chart tokens (src/admin-theme.css).
 // Assigned in fixed order and never cycled — a 7th user folds into "Other".
-const SERIES_COLORS = ['#3987e5', '#199e70', '#c98500', '#9085e9', '#e66767', '#d55181'];
-const OTHER_COLOR = '#8b949e';
+const SERIES_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)', 'var(--chart-6)'];
+const OTHER_COLOR = 'var(--muted-foreground)';
 const MAX_SERIES = 6;
 
 const RANGES = [
@@ -110,79 +115,78 @@ export default function AdminMcpUsage() {
     name === 'Other' ? OTHER_COLOR : SERIES_COLORS[slots.current.get(name) ?? 0];
 
   if (isSuperAdmin && !activeOrgId) {
-    return <div className="text-white/40 text-sm">Select an organization to view MCP usage.</div>;
+    return <Page><Empty><EmptyDescription>Select an organization to view MCP usage.</EmptyDescription></Empty></Page>;
   }
 
   return (
-    <div>
-      <h1 className="text-xl font-semibold text-white mb-6">MCP Usage</h1>
+    <Page>
+      <PageHeader>
+        <PageTitle>MCP Usage</PageTitle>
+        <PageActions>
+          {RANGES.map(r => (
+            <Button
+              key={r.days}
+              onClick={() => setDays(r.days)}
+              variant={days === r.days ? 'secondary' : 'ghost'}
+            >
+              {r.label}
+            </Button>
+          ))}
+        </PageActions>
+      </PageHeader>
 
-      <div className="flex gap-2 mb-6">
-        {RANGES.map(r => (
-          <button
-            key={r.days}
-            onClick={() => setDays(r.days)}
-            className={`px-3 py-1.5 text-sm rounded-lg border transition-colors ${
-              days === r.days
-                ? 'bg-[#00CFFF]/10 border-[#00CFFF]/40 text-[#00CFFF]'
-                : 'bg-[#161b22] border-white/10 text-white/50 hover:text-white/80'
-            }`}
-          >
-            {r.label}
-          </button>
-        ))}
-      </div>
-
-      {loading && <div className="text-white/40 text-sm">Loading usage...</div>}
-      {error && <div className="text-red-400 text-sm">Failed to load usage: {error}</div>}
+      {loading && <div className="flex items-center gap-2 text-muted-foreground text-sm"><Spinner /> Loading usage...</div>}
+      {error && <Alert variant="destructive"><AlertDescription>Failed to load usage: {error}</AlertDescription></Alert>}
 
       {!loading && !error && chartData.length === 0 && (
-        <div className="text-white/40 text-sm">No MCP tool calls in the last {days} days.</div>
+        <Empty><EmptyDescription>No MCP tool calls in the last {days} days.</EmptyDescription></Empty>
       )}
 
       {!loading && !error && chartData.length > 0 && (
-        <div className="bg-[#161b22] border border-white/10 rounded-xl p-5">
-          <ResponsiveContainer width="100%" height={340}>
-            <LineChart data={chartData} margin={{ top: 8, right: 16, bottom: 0, left: -16 }}>
-              <CartesianGrid stroke="#ffffff14" vertical={false} />
-              <XAxis
-                dataKey="day"
-                tick={{ fill: '#ffffff66', fontSize: 12 }}
-                tickLine={false}
-                axisLine={{ stroke: '#ffffff14' }}
-                tickFormatter={(d: string) => d.slice(5)}
-              />
-              <YAxis
-                allowDecimals={false}
-                tick={{ fill: '#ffffff66', fontSize: 12 }}
-                tickLine={false}
-                axisLine={false}
-              />
-              <Tooltip
-                contentStyle={{
-                  background: '#0d1117',
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  borderRadius: 8,
-                  color: '#fff',
-                }}
-                labelStyle={{ color: '#ffffff99' }}
-              />
-              <Legend wrapperStyle={{ fontSize: 12, color: '#ffffff99' }} />
-              {series.map(name => (
-                <Line
-                  key={name}
-                  type="monotone"
-                  dataKey={name}
-                  stroke={colorFor(name)}
-                  strokeWidth={2}
-                  dot={false}
-                  activeDot={{ r: 4, strokeWidth: 2, stroke: '#161b22' }}
+        <Card>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={340}>
+              <LineChart data={chartData} margin={{ top: 8, right: 16, bottom: 0, left: -16 }}>
+                <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+                <XAxis
+                  dataKey="day"
+                  tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
+                  tickLine={false}
+                  axisLine={{ stroke: 'var(--chart-grid)' }}
+                  tickFormatter={(d: string) => d.slice(5)}
                 />
-              ))}
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
+                <YAxis
+                  allowDecimals={false}
+                  tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <Tooltip
+                  contentStyle={{
+                    background: 'var(--popover)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 8,
+                    color: 'var(--popover-foreground)',
+                  }}
+                  labelStyle={{ color: 'var(--muted-foreground)' }}
+                />
+                <Legend wrapperStyle={{ fontSize: 12, color: 'var(--muted-foreground)' }} />
+                {series.map(name => (
+                  <Line
+                    key={name}
+                    type="monotone"
+                    dataKey={name}
+                    stroke={colorFor(name)}
+                    strokeWidth={2}
+                    dot={false}
+                    activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--card)' }}
+                  />
+                ))}
+              </LineChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
       )}
-    </div>
+    </Page>
   );
 }

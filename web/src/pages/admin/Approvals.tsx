@@ -5,6 +5,10 @@ import { AdminModal } from '../../components/admin/AdminModal';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
 import { PENDING_TEAMS_CHANGED_EVENT } from '../../utils/adminEvents';
 import { formatDateTime } from '../../utils/adminFormat';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { FieldError } from '@/components/ui/field';
+import { Page, PageActions, PageHeader, PageTitle } from '@/components/ui/page';
 
 interface PendingTeam {
   id: string;
@@ -105,30 +109,34 @@ export default function AdminApprovals() {
   };
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-xl font-semibold text-white">
-            Pending Approvals
-          </h1>
-          <p className="text-sm text-white/40 mt-1">
-            Teams proposed with{' '}
-            <code className="text-white/60">/dd-team-create</code> by members
-            who aren&apos;t org admins. They stay unscheduled until approved.
-          </p>
-        </div>
-        <button
-          onClick={load}
-          disabled={loading}
-          className="flex items-center gap-2 px-3 py-2 text-white/50 hover:text-white text-sm transition-colors disabled:opacity-40"
-          title="Refresh"
-        >
-          <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
-          Refresh
-        </button>
-      </div>
+    <Page>
+      <PageHeader>
+        <PageTitle>Pending Approvals</PageTitle>
+        <PageActions>
+          <Button
+            variant="outline"
+            onClick={load}
+            disabled={loading}
+            title="Refresh"
+          >
+            <RefreshCw className={loading ? 'animate-spin' : ''} />
+            Refresh
+          </Button>
+        </PageActions>
+      </PageHeader>
 
-      {error && <p className="text-red-400 text-sm mb-4">{error}</p>}
+      <p className="text-sm text-muted-foreground">
+        Teams proposed with{' '}
+        <code className="font-mono text-foreground">/dd-team-create</code> by
+        members who aren&apos;t org admins. They stay unscheduled until
+        approved.
+      </p>
+
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
 
       {/* Keyed on the org so switching orgs clears the search box and page. */}
       <DataTable
@@ -159,28 +167,31 @@ export default function AdminApprovals() {
             searchable: false,
             render: (t) => (
               <div className="flex items-center gap-2">
-                <button
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={(e) => {
                     e.stopPropagation();
                     setModalError('');
                     setModal({ type: 'approve', team: t });
                   }}
-                  className="flex items-center gap-1 px-2 py-1 rounded border border-emerald-500/20 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 text-xs font-medium transition-colors"
+                  className="bg-success-surface text-success-foreground hover:bg-success active:bg-success-border"
                 >
-                  <Check size={13} />
+                  <Check />
                   Approve
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant="destructive-subtle"
+                  size="sm"
                   onClick={(e) => {
                     e.stopPropagation();
                     setModalError('');
                     setModal({ type: 'reject', team: t });
                   }}
-                  className="flex items-center gap-1 px-2 py-1 rounded border border-red-500/20 bg-red-500/10 text-red-400 hover:bg-red-500/20 text-xs font-medium transition-colors"
                 >
-                  <X size={13} />
+                  <X />
                   Reject
-                </button>
+                </Button>
               </div>
             ),
           },
@@ -198,29 +209,25 @@ export default function AdminApprovals() {
         title="Approve Team"
       >
         <div className="space-y-4">
-          <p className="text-sm text-white/70">
+          <p className="text-sm text-muted-foreground">
             Approve{' '}
-            <span className="text-white font-medium">
+            <span className="text-foreground font-medium">
               {modal?.type === 'approve' ? modal.team.name : ''}
             </span>
             ? Standup reminders and posting will be scheduled immediately, and
             the member who proposed it will be notified in Slack.
           </p>
-          {modalError && <p className="text-red-400 text-xs">{modalError}</p>}
+          {modalError && <FieldError>{modalError}</FieldError>}
           <div className="flex justify-end gap-2">
-            <button
-              onClick={() => setModal(null)}
-              className="px-4 py-2 text-sm text-white/50 hover:text-white transition-colors"
-            >
+            <Button variant="ghost" onClick={() => setModal(null)}>
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               onClick={() => decide('approve')}
               disabled={saving}
-              className="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
             >
               {saving ? 'Approving…' : 'Approve'}
-            </button>
+            </Button>
           </div>
         </div>
       </AdminModal>
@@ -232,32 +239,29 @@ export default function AdminApprovals() {
         title="Reject Team"
       >
         <div className="space-y-4">
-          <p className="text-sm text-white/70">
+          <p className="text-sm text-muted-foreground">
             Reject{' '}
-            <span className="text-white font-medium">
+            <span className="text-foreground font-medium">
               {modal?.type === 'reject' ? modal.team.name : ''}
             </span>
             ? The proposed team is deleted so the channel is free for a new
             request, and the member who proposed it will be notified in Slack.
           </p>
-          {modalError && <p className="text-red-400 text-xs">{modalError}</p>}
+          {modalError && <FieldError>{modalError}</FieldError>}
           <div className="flex justify-end gap-2">
-            <button
-              onClick={() => setModal(null)}
-              className="px-4 py-2 text-sm text-white/50 hover:text-white transition-colors"
-            >
+            <Button variant="ghost" onClick={() => setModal(null)}>
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="destructive"
               onClick={() => decide('reject')}
               disabled={saving}
-              className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
             >
               {saving ? 'Rejecting…' : 'Reject'}
-            </button>
+            </Button>
           </div>
         </div>
       </AdminModal>
-    </div>
+    </Page>
   );
 }

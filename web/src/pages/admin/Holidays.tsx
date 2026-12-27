@@ -6,6 +6,10 @@ import { ImportHolidaysModal } from '../../components/admin/ImportHolidaysModal'
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
 import { formatDate, dateStatus, type HolidayStatus } from '../../utils/adminFormat';
+import { Button } from '@/components/ui/button';
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Page, PageActions, PageHeader, PageTitle } from '@/components/ui/page';
 
 interface Holiday {
   id: string;
@@ -110,18 +114,18 @@ export default function AdminHolidays() {
   };
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-semibold text-white">Holidays</h1>
-        <div className="flex items-center gap-3">
-          <button onClick={() => setImportOpen(true)} className="flex items-center gap-2 px-3 py-2 bg-white/5 border border-white/10 text-white text-sm font-medium rounded-lg hover:bg-white/10 transition-colors">
-            <Upload size={15} /> Import
-          </button>
-          <button onClick={openAdd} className="flex items-center gap-2 px-3 py-2 bg-[#00CFFF] text-black text-sm font-medium rounded-lg hover:bg-[#00CFFF]/90 transition-colors">
-            <Plus size={15} /> Add Holiday
-          </button>
-        </div>
-      </div>
+    <Page>
+      <PageHeader>
+        <PageTitle>Holidays</PageTitle>
+        <PageActions>
+          <Button variant="outline" onClick={() => setImportOpen(true)}>
+            <Upload /> Import
+          </Button>
+          <Button onClick={openAdd}>
+            <Plus /> Add Holiday
+          </Button>
+        </PageActions>
+      </PageHeader>
 
       {/* Keyed on the org so switching orgs clears the search box and page. */}
       <DataTable
@@ -145,13 +149,13 @@ export default function AdminHolidays() {
               return <StatusBadge variant={STATUS_VARIANT[status]} label={STATUS_LABEL[status]} />;
             },
           },
-          { key: 'description', label: 'Description', render: (h) => <span className="text-white/50">{h.description || '—'}</span> },
+          { key: 'description', label: 'Description', render: (h) => <span className="text-muted-foreground">{h.description || '—'}</span> },
           {
             key: 'actions', label: '', searchable: false,
             render: (h) => (
-              <div className="flex items-center gap-3">
-                <button aria-label={`Edit ${h.name}`} onClick={(e) => { e.stopPropagation(); openEdit(h); }} className="text-white/40 hover:text-[#00CFFF] transition-colors"><Pencil size={14} /></button>
-                <button aria-label={`Delete ${h.name}`} onClick={(e) => { e.stopPropagation(); openDelete(h); }} className="text-white/40 hover:text-red-400 transition-colors"><Trash2 size={14} /></button>
+              <div className="flex items-center gap-1">
+                <Button variant="ghost" size="icon-sm" aria-label={`Edit ${h.name}`} onClick={(e) => { e.stopPropagation(); openEdit(h); }} className="text-muted-foreground hover:text-foreground"><Pencil /></Button>
+                <Button variant="ghost" size="icon-sm" aria-label={`Delete ${h.name}`} onClick={(e) => { e.stopPropagation(); openDelete(h); }} className="text-muted-foreground hover:text-destructive"><Trash2 /></Button>
               </div>
             )
           }
@@ -164,58 +168,56 @@ export default function AdminHolidays() {
       />
 
       <AdminModal isOpen={modal === 'add'} onClose={() => setModal(null)} title="Add Holiday">
-        <div className="space-y-4">
+        <FieldGroup>
           {[
             { key: 'name', label: 'Name', type: 'text' },
             { key: 'date', label: 'Date', type: 'date' },
             { key: 'description', label: 'Description (optional)', type: 'text' }
           ].map(({ key, label, type }) => (
-            <div key={key}>
-              <label className="block text-xs text-white/50 mb-1">{label}</label>
-              <input
+            <Field key={key}>
+              <FieldLabel>{label}</FieldLabel>
+              <Input
                 type={type}
                 value={form[key as keyof typeof form]}
                 onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
-                className="w-full bg-[#0d1117] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00CFFF]/50"
               />
-            </div>
+            </Field>
           ))}
-          <div className="flex justify-end gap-3 pt-2">
-            <button onClick={() => setModal(null)} className="px-4 py-2 text-sm text-white/50 hover:text-white transition-colors">Cancel</button>
-            <button onClick={save} disabled={saving} className="px-4 py-2 text-sm bg-[#00CFFF] text-black font-medium rounded-lg hover:bg-[#00CFFF]/90 transition-colors disabled:opacity-50">{saving ? 'Saving…' : 'Save'}</button>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button>
+            <Button onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
           </div>
-        </div>
+        </FieldGroup>
       </AdminModal>
       <AdminModal isOpen={modal === 'edit'} onClose={() => setModal(null)} title="Edit Holiday">
-        <div className="space-y-4">
+        <FieldGroup>
           {[
             { key: 'name', label: 'Name', type: 'text' },
             { key: 'date', label: 'Date', type: 'date' },
             { key: 'description', label: 'Description (optional)', type: 'text' }
           ].map(({ key, label, type }) => (
-            <div key={key}>
-              <label className="block text-xs text-white/50 mb-1">{label}</label>
-              <input
+            <Field key={key}>
+              <FieldLabel>{label}</FieldLabel>
+              <Input
                 type={type}
                 value={form[key as keyof typeof form]}
                 onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
-                className="w-full bg-[#0d1117] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00CFFF]/50"
               />
-            </div>
+            </Field>
           ))}
-          <div className="flex justify-end gap-3 pt-2">
-            <button onClick={() => setModal(null)} className="px-4 py-2 text-sm text-white/50 hover:text-white transition-colors">Cancel</button>
-            <button onClick={save} disabled={saving} className="px-4 py-2 text-sm bg-[#00CFFF] text-black font-medium rounded-lg hover:bg-[#00CFFF]/90 transition-colors disabled:opacity-50">{saving ? 'Saving…' : 'Save'}</button>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button>
+            <Button onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
           </div>
-        </div>
+        </FieldGroup>
       </AdminModal>
       <AdminModal isOpen={modal === 'delete'} onClose={() => setModal(null)} title="Delete Holiday">
-        <p className="text-sm text-white/70 mb-6">
-          Delete <span className="text-white font-medium">{selected?.name}</span>? This cannot be undone.
+        <p className="text-sm text-muted-foreground mb-6">
+          Delete <span className="text-foreground font-medium">{selected?.name}</span>? This cannot be undone.
         </p>
-        <div className="flex justify-end gap-3">
-          <button onClick={() => setModal(null)} className="px-4 py-2 text-sm text-white/50 hover:text-white transition-colors">Cancel</button>
-          <button onClick={confirmDelete} disabled={saving} className="px-4 py-2 text-sm bg-red-500 text-white font-medium rounded-lg hover:bg-red-600 transition-colors disabled:opacity-50">{saving ? 'Deleting…' : 'Delete'}</button>
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button>
+          <Button variant="destructive" onClick={confirmDelete} disabled={saving}>{saving ? 'Deleting…' : 'Delete'}</Button>
         </div>
       </AdminModal>
       {activeOrgId && (
@@ -226,6 +228,6 @@ export default function AdminHolidays() {
           onImported={loadHolidays}
         />
       )}
-    </div>
+    </Page>
   );
 }

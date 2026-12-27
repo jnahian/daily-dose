@@ -3,6 +3,15 @@ import { RefreshCw, Plus, Trash2, AlertTriangle } from 'lucide-react';
 import { AdminModal } from '../../components/admin/AdminModal';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Page, PageActions, PageHeader, PageTitle } from '@/components/ui/page';
+import { Spinner } from '@/components/ui/spinner';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 interface SyncRun {
   status: 'SUCCESS' | 'FAILED';
@@ -50,9 +59,9 @@ function formatWhen(iso: string) {
 function SyncRunRow({ type, run }: { type: string; run: SyncRun | null }) {
   if (!run) {
     return (
-      <div className="flex items-center justify-between py-2 border-b border-white/5 last:border-0">
-        <span className="text-sm text-white/70">{type}</span>
-        <span className="text-xs text-white/30">Never synced</span>
+      <div className="flex items-center justify-between py-2 border-b border-divider last:border-0">
+        <span className="text-sm text-foreground">{type}</span>
+        <span className="text-xs text-muted-foreground">Never synced</span>
       </div>
     );
   }
@@ -64,27 +73,27 @@ function SyncRunRow({ type, run }: { type: string; run: SyncRun | null }) {
   ].filter(Boolean) as string[];
 
   return (
-    <div className="py-2 border-b border-white/5 last:border-0">
+    <div className="py-2 border-b border-divider last:border-0">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <span className="text-sm text-white/70 w-20">{type}</span>
+          <span className="text-sm text-foreground w-20">{type}</span>
           <StatusBadge
             variant={run.failed ? 'late' : 'active'}
             label={run.failed ? 'Failed' : `${run.recordsSynced} synced`}
           />
         </div>
-        <span className="text-xs text-white/30">{formatWhen(run.startedAt)}</span>
+        <span className="text-xs text-muted-foreground tabular-nums">{formatWhen(run.startedAt)}</span>
       </div>
       {run.failed && (
-        <p className="text-xs text-amber-400/80 mt-1 ml-[5.75rem]">
+        <p className="text-xs text-warning-icon mt-1 ml-[5.75rem]">
           Run failed — check the server logs.
         </p>
       )}
       {skips.length > 0 && (
-        <p className="text-xs text-white/35 mt-1 ml-[5.75rem]">Skipped: {skips.join(', ')}</p>
+        <p className="text-xs text-muted-foreground mt-1 ml-[5.75rem]">Skipped: {skips.join(', ')}</p>
       )}
       {run.warning && (
-        <p className="flex items-start gap-1.5 text-xs text-amber-400/90 mt-1 ml-[5.75rem]">
+        <p className="flex items-start gap-1.5 text-xs text-warning-icon mt-1 ml-[5.75rem]">
           <AlertTriangle size={12} className="mt-0.5 shrink-0" /> {run.warning}
         </p>
       )}
@@ -232,181 +241,202 @@ export default function AdminZoho() {
   };
 
   if (!activeOrgId) {
-    return <p className="text-white/40 text-sm">Select an organization.</p>;
+    return <p className="px-4 text-sm text-muted-foreground">Select an organization.</p>;
   }
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-semibold text-white">Zoho Sync</h1>
+    <Page>
+      <PageHeader>
+        <PageTitle>Zoho Sync</PageTitle>
         {data?.credential && (
-          <button
-            onClick={runSync}
-            // A disabled credential makes the sync fail with "integration is
-            // disabled" — don't offer a round trip to learn that.
-            disabled={syncing || !data.credential.enabled}
-            title={data.credential.enabled ? undefined : 'Zoho integration is disabled for this organization'}
-            className="flex items-center gap-2 px-3 py-2 bg-[#00CFFF] text-black text-sm font-medium rounded-lg hover:bg-[#00CFFF]/90 transition-colors disabled:opacity-50"
-          >
-            <RefreshCw size={15} className={syncing ? 'animate-spin' : ''} />
-            {syncing ? 'Syncing…' : 'Sync now'}
-          </button>
+          <PageActions>
+            <Button
+              onClick={runSync}
+              // A disabled credential makes the sync fail with "integration is
+              // disabled" — don't offer a round trip to learn that.
+              disabled={syncing || !data.credential.enabled}
+              title={data.credential.enabled ? undefined : 'Zoho integration is disabled for this organization'}
+              className="disabled:pointer-events-auto disabled:hover:bg-disabled disabled:active:scale-100"
+            >
+              <RefreshCw className={syncing ? 'animate-spin' : ''} />
+              {syncing ? 'Syncing…' : 'Sync now'}
+            </Button>
+          </PageActions>
         )}
-      </div>
+      </PageHeader>
 
       {!data ? (
-        <p className="text-white/40 text-sm">Loading…</p>
+        <p className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner /> Loading…</p>
       ) : !data.credential ? (
-        <div className="bg-[#161b22] border border-white/10 rounded-xl p-5">
-          <p className="text-sm text-white/70 mb-1">Zoho People is not connected for this organization.</p>
-          <p className="text-xs text-white/40">
-            Run <code className="text-white/60">npm run zoho:auth-setup</code> on the server to
-            exchange a Zoho grant token for a refresh token. Credential setup is deliberately
-            not exposed here.
-          </p>
-        </div>
+        <Card>
+          <CardContent>
+            <p className="text-sm text-foreground mb-1">Zoho People is not connected for this organization.</p>
+            <p className="text-xs text-muted-foreground">
+              Run <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground">npm run zoho:auth-setup</code> on the server to
+              exchange a Zoho grant token for a refresh token. Credential setup is deliberately
+              not exposed here.
+            </p>
+          </CardContent>
+        </Card>
       ) : (
         <div className="space-y-4">
           {error && (
-            <p className="flex items-start gap-2 text-sm text-red-400">
-              <AlertTriangle size={14} className="mt-0.5 shrink-0" /> {error}
-            </p>
+            <Alert variant="destructive">
+              <AlertTriangle />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
           )}
-          {notice && <p className="text-sm text-emerald-400">{notice}</p>}
+          {notice && (
+            <Alert variant="success">
+              <AlertDescription>{notice}</AlertDescription>
+            </Alert>
+          )}
 
-          <div className="bg-[#161b22] border border-white/10 rounded-xl p-4">
-            <div className="flex items-center justify-between">
+          <Card>
+            <CardContent className="flex items-center justify-between">
               <StatusBadge
                 variant={data.credential.enabled ? 'active' : 'inactive'}
                 label={data.credential.enabled ? 'Enabled' : 'Disabled'}
               />
-              <span className="text-xs text-white/30">
-                Data center: <span className="text-white/50">zoho.{data.credential.dataCenter}</span>
+              <span className="text-xs text-muted-foreground">
+                Data center: <span className="text-foreground">zoho.{data.credential.dataCenter}</span>
               </span>
-            </div>
-          </div>
+            </CardContent>
+          </Card>
 
-          <div className="bg-[#161b22] border border-white/10 rounded-xl p-4">
-            <h2 className="text-xs text-white/40 uppercase tracking-wide mb-2">Last run</h2>
-            {SYNC_TYPES.map(type => (
-              <SyncRunRow key={type} type={type} run={data.runs[type]} />
-            ))}
-          </div>
+          <Card>
+            <CardHeader>
+              <CardTitle>Last run</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {SYNC_TYPES.map(type => (
+                <SyncRunRow key={type} type={type} run={data.runs[type]} />
+              ))}
+            </CardContent>
+          </Card>
 
-          <div className="bg-[#161b22] border border-white/10 rounded-xl p-4">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-xs text-white/40 uppercase tracking-wide">
+          <Card>
+            <CardHeader>
+              <CardTitle>
                 Employee mappings ({data.mappings.length})
-              </h2>
-              <button
-                onClick={() => { setForm({ slackUserId: '', zohoEmployeeId: '' }); setFormError(null); setMapOpen(true); }}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white/5 border border-white/10 text-white text-xs font-medium rounded-lg hover:bg-white/10 transition-colors"
-              >
-                <Plus size={13} /> Map member
-              </button>
-            </div>
-            {data.mappings.length === 0 ? (
-              <p className="text-xs text-white/30 py-2">
-                No members mapped. Leave records for unmapped employees are skipped.
-              </p>
-            ) : (
-              <table className="w-full text-sm">
-                <thead className="sr-only">
-                  <tr><th scope="col">Member</th><th scope="col">Zoho employee ID</th><th scope="col">Actions</th></tr>
-                </thead>
-                <tbody>
-                  {data.mappings.map(m => (
-                    <tr key={m.id} className="border-b border-white/5 last:border-0">
-                      <td className="py-2 text-white">{m.name}</td>
-                      <td className="py-2 text-white/50 font-mono text-xs">{m.zohoEmployeeId}</td>
-                      <td className="py-2 text-right">
-                        <button
-                          onClick={() => setConfirmDelete(m)}
-                          aria-label={`Remove mapping for ${m.name}`}
-                          className="text-white/30 hover:text-red-400 transition-colors"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
+              </CardTitle>
+              <CardAction>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => { setForm({ slackUserId: '', zohoEmployeeId: '' }); setFormError(null); setMapOpen(true); }}
+                >
+                  <Plus /> Map member
+                </Button>
+              </CardAction>
+            </CardHeader>
+            <CardContent>
+              {data.mappings.length === 0 ? (
+                <p className="text-xs text-muted-foreground py-2">
+                  No members mapped. Leave records for unmapped employees are skipped.
+                </p>
+              ) : (
+                <Table>
+                  <TableHeader className="sr-only">
+                    <TableRow><TableHead scope="col">Member</TableHead><TableHead scope="col">Zoho employee ID</TableHead><TableHead scope="col">Actions</TableHead></TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.mappings.map(m => (
+                      <TableRow key={m.id} className="hover:bg-transparent">
+                        <TableCell>{m.name}</TableCell>
+                        <TableCell className="text-muted-foreground font-mono text-xs">{m.zohoEmployeeId}</TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={() => setConfirmDelete(m)}
+                            aria-label={`Remove mapping for ${m.name}`}
+                            className="text-muted-foreground hover:text-destructive"
+                          >
+                            <Trash2 />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
         </div>
       )}
 
       <AdminModal isOpen={mapOpen} onClose={() => setMapOpen(false)} title="Map Member to Zoho">
-        <div className="space-y-4">
-          <div>
-            <label htmlFor="zoho-slack-id" className="block text-xs text-white/40 mb-1">Organization member</label>
-            <select
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="zoho-slack-id">Organization member</FieldLabel>
+            <NativeSelect
               id="zoho-slack-id"
               value={form.slackUserId}
               onChange={e => setForm({ ...form, slackUserId: e.target.value })}
-              className="w-full bg-[#0d1117] border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
+              className="w-full"
             >
-              <option value="">Select a member…</option>
+              <NativeSelectOption value="">Select a member…</NativeSelectOption>
               {members.map(m => (
-                <option key={m.userId} value={m.slackUserId}>
+                <NativeSelectOption key={m.userId} value={m.slackUserId}>
                   {m.name} ({m.slackUserId})
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
             {members.length === 0 && (
-              <p className="text-xs text-white/30 mt-1">No members loaded for this organization.</p>
+              <FieldDescription>No members loaded for this organization.</FieldDescription>
             )}
-          </div>
-          <div>
-            <label htmlFor="zoho-employee-id" className="block text-xs text-white/40 mb-1">Zoho employee ID</label>
-            <input
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="zoho-employee-id">Zoho employee ID</FieldLabel>
+            <Input
               id="zoho-employee-id"
               value={form.zohoEmployeeId}
               onChange={e => setForm({ ...form, zohoEmployeeId: e.target.value })}
               placeholder="ZP-0012345"
-              className="w-full bg-[#0d1117] border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder:text-white/20 font-mono"
+              className="font-mono"
             />
-          </div>
+          </Field>
           {formError && (
-            <p className="flex items-start gap-2 text-sm text-red-400">
-              <AlertTriangle size={14} className="mt-0.5 shrink-0" /> {formError}
-            </p>
+            <Alert variant="destructive">
+              <AlertTriangle />
+              <AlertDescription>{formError}</AlertDescription>
+            </Alert>
           )}
-          <div className="flex justify-end gap-3 pt-1">
-            <button onClick={() => setMapOpen(false)} className="px-4 py-2 text-sm text-white/50 hover:text-white transition-colors">Cancel</button>
-            <button
+          <div className="flex justify-end gap-2 pt-1">
+            <Button variant="ghost" onClick={() => setMapOpen(false)}>Cancel</Button>
+            <Button
               onClick={saveMapping}
               disabled={saving || !form.slackUserId.trim() || !form.zohoEmployeeId.trim()}
-              className="px-4 py-2 text-sm bg-[#00CFFF] text-black font-medium rounded-lg hover:bg-[#00CFFF]/90 transition-colors disabled:opacity-50"
             >
               {saving ? 'Saving…' : 'Save'}
-            </button>
+            </Button>
           </div>
-        </div>
+        </FieldGroup>
       </AdminModal>
 
       <AdminModal isOpen={!!confirmDelete} onClose={() => { setConfirmDelete(null); setDeleteError(null); }} title="Remove Mapping">
-        <p className="text-sm text-white/70 mb-5">
-          Remove the Zoho mapping for <span className="text-white">{confirmDelete?.name}</span>? Their
+        <p className="text-sm text-muted-foreground mb-5">
+          Remove the Zoho mapping for <span className="text-foreground font-medium">{confirmDelete?.name}</span>? Their
           leave will stop syncing until they are mapped again.
         </p>
         {deleteError && (
-          <p className="flex items-start gap-2 text-sm text-red-400 mb-4">
-            <AlertTriangle size={14} className="mt-0.5 shrink-0" /> {deleteError}
-          </p>
+          <Alert variant="destructive" className="mb-4">
+            <AlertTriangle />
+            <AlertDescription>{deleteError}</AlertDescription>
+          </Alert>
         )}
-        <div className="flex justify-end gap-3">
-          <button onClick={() => { setConfirmDelete(null); setDeleteError(null); }} className="px-4 py-2 text-sm text-white/50 hover:text-white transition-colors">Cancel</button>
-          <button
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => { setConfirmDelete(null); setDeleteError(null); }}>Cancel</Button>
+          <Button
+            variant="destructive"
             onClick={deleteMapping}
             disabled={saving}
-            className="px-4 py-2 text-sm bg-red-500 text-white font-medium rounded-lg hover:bg-red-600 transition-colors disabled:opacity-50"
           >
             {saving ? 'Removing…' : 'Remove'}
-          </button>
+          </Button>
         </div>
       </AdminModal>
-    </div>
+    </Page>
   );
 }
