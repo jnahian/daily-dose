@@ -56,7 +56,7 @@ High-leverage footguns specific to this repo. Read before editing:
   - Supports `--version X.Y.Z` for a specific entry (default: the latest)
   - Supports `--dry-run` to list the recipients without sending
   - Supports `--yes` / `-y` to skip the confirmation prompt
-  - Records nothing, so a second run sends again
+  - Records nothing, so a second run sends again. Every release is already DMed to all users automatically on deploy; this is for a re-send or a narrower audience
 - `npm run slack:info` - View Slack team information
 - `npm run team:members [team-name] [date]` - Check active team members and reminder eligibility
 - `npm run team:promote` - Promote team member to admin
@@ -202,7 +202,7 @@ Key environment variables in `.env`:
 - **Slack tokens**: BOT_TOKEN, SIGNING_SECRET, APP_TOKEN, USER_TOKEN
 - **Database URLs**: DATABASE_URL, DIRECT_URL
 - **App settings**: PORT, DEFAULT_TIMEZONE, APP_URL
-- **Changelog broadcast**: CHANGELOG_BROADCAST (optional) — controls the on-deploy changelog announcement to each org's `daily-dose-bot` channel. `off` disables it; `dry` logs targets without posting; unset/anything else = live.
+- **Changelog broadcast**: CHANGELOG_BROADCAST (optional) — controls the on-deploy changelog announcement: a post to each org's `daily-dose-bot` channel, and a DM to every user who hasn't been sent that version (`users.last_release_note_version`). `off` disables both; `dry` logs targets without posting; unset/anything else = live.
 - **Logging**: LOG_LEVEL, SENTRY_DSN (optional)
 - **Scripts Auth**: SCRIPTS_AUTH_USERNAME, SCRIPTS_AUTH_PASSWORD (for /scripts-docs route protection)
 - **Admin Panel OAuth**: ADMIN_OAUTH_REDIRECT_URI (Slack OAuth callback for the admin panel; SLACK_CLIENT_ID/SLACK_CLIENT_SECRET double as the admin OAuth credentials)

@@ -40,8 +40,91 @@ function getLatestVersion() {
 }
 
 /**
+ * DM the latest changelog entry to every user who hasn't been sent it, one at
+ * a time. Mirrors the org-channel rules: a null marker (a user created since
+ * the last release note) is seeded silently, and a user is marked once sent.
+ * @param {object} client - Slack WebClient (app.client)
+ * @param {object} entry - changelog.json version entry
+ * @param {Array<object>} blocks
+ * @param {boolean} dryRun
+ */
+async function dmUsers(client, entry, blocks, dryRun) {
+  const latest = entry.version;
+  const unseen = { deletedAt: null, lastReleaseNoteVersion: null };
+  const users = await prisma.user.findMany({
+    where: {
+      deletedAt: null,
+      lastReleaseNoteVersion: { not: null },
+      NOT: { lastReleaseNoteVersion: latest },
+    },
+    select: { id: true, slackUserId: true },
+  });
+
+  if (dryRun) {
+    const seeds = await prisma.user.count({ where: unseen });
+    logger.info(
+      `Changelog broadcast [dry]: would DM v${latest} to ${users.length} user(s) and seed ${seeds} new user(s)`
+    );
+    return;
+  }
+
+  const seeded = await prisma.user.updateMany({
+    where: unseen,
+    data: { lastReleaseNoteVersion: latest },
+  });
+  if (seeded.count) {
+    logger.info(
+      `Changelog broadcast: seeded ${seeded.count} new user(s) to v${latest} (no DM)`
+    );
+  }
+
+  let sent = 0;
+  for (const user of users) {
+    try {
+      await client.chat.postMessage({
+        channel: user.slackUserId,
+        text: `What's new in Daily Dose v${latest}`,
+        blocks,
+      });
+      sent++;
+    } catch (err) {
+      // Slack answered and refused (deactivated account, another workspace):
+      // retrying every boot would not help, so mark the user below. Anything
+      // else (network, timeout) leaves the marker so the next boot retries.
+      const refused = err.data?.error;
+      logger.warn(
+        `Changelog broadcast: DM to ${user.slackUserId} failed:`,
+        refused || err.message
+      );
+      if (!refused) {
+        await sleep(SLEEP_MS);
+        continue;
+      }
+    }
+    try {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { lastReleaseNoteVersion: latest },
+      });
+    } catch (err) {
+      logger.warn(
+        `Changelog broadcast: failed to persist the marker for ${user.slackUserId}; may DM again next boot:`,
+        err.message
+      );
+    }
+    await sleep(SLEEP_MS);
+  }
+  if (users.length) {
+    logger.info(
+      `Changelog broadcast: DMed v${latest} to ${sent} of ${users.length} user(s)`
+    );
+  }
+}
+
+/**
  * Post the latest changelog entry to every active org's bot channel that
- * hasn't seen it. Null marker = seed silently (no post). Never throws.
+ * hasn't seen it, then DM it to every user who hasn't been sent it.
+ * Null marker = seed silently (no post). Never throws.
  * @param {object} client - Slack WebClient (app.client)
  * @param {{mode?: 'live'|'dry'|'off'}} [opts]
  */
@@ -137,6 +220,8 @@ async function broadcastOnDeploy(client, opts = {}) {
     }
     await sleep(SLEEP_MS);
   }
+
+  await dmUsers(client, entry, blocks, dryRun);
 }
 
 module.exports = { getLatestEntry, getLatestVersion, broadcastOnDeploy };
