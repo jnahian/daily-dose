@@ -96,8 +96,6 @@ export default function AdminDashboard() {
         </>
       ) : (
         <>
-          {stats.attention && <AttentionCard items={stats.attention} />}
-
           <div className="grid grid-cols-2 gap-4 @2xl/page:grid-cols-3 @5xl/page:grid-cols-5">
             <StatCard
               label="Today's Completion"
@@ -146,6 +144,8 @@ export default function AdminDashboard() {
       {activeOrgId && (
         <DashboardCharts orgId={activeOrgId} refreshKey={refreshKey} onLoadingChange={setChartsLoading} />
       )}
+
+      {!error && !global && stats?.attention && <AttentionCard items={stats.attention} />}
     </Page>
   );
 }
