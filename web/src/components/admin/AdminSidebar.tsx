@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
-import { Check, ChevronsUpDown, Laptop, LogOut, Moon, Sun, LayoutDashboard, Building2, Users, MessageSquare, CalendarDays, Clock, Activity, Key, BarChart3, ClipboardCheck } from 'lucide-react';
+import { Check, ChevronsUpDown, Laptop, LogOut, Moon, Sun, LayoutDashboard, Building2, Users, MessageSquare, CalendarDays, Clock, Activity, Key, BarChart3, ClipboardCheck, UserRound } from 'lucide-react';
 import { useAdminAuth, adminLogout } from '../../hooks/useAdminAuth';
 import { useTheme } from '../../context/ThemeContext';
 import { PENDING_TEAMS_CHANGED_EVENT } from '../../utils/adminEvents';
@@ -41,7 +41,9 @@ const navItems = [
   { to: '/admin/scheduler', icon: Clock, label: 'Scheduler' },
   { to: '/admin/activity', icon: Activity, label: 'Activity' },
   { to: '/admin/mcp-usage', icon: BarChart3, label: 'MCP Usage' },
-  { to: '/admin/tokens', icon: Key, label: 'My Tokens' },
+  // `self`: the signed-in user's own data, shown to every member. The rest need an admin role.
+  { to: '/admin/my', icon: UserRound, label: 'My Overview', self: true },
+  { to: '/admin/tokens', icon: Key, label: 'My Tokens', self: true },
 ];
 
 const themes = [
@@ -65,12 +67,12 @@ function OrgAvatar({ name }: { name: string }) {
 }
 
 export function AdminSidebar() {
-  const { user, organizations, isSuperAdmin, activeOrgId, setActiveOrgId } = useAdminAuth();
+  const { user, organizations, isSuperAdmin, isAdmin, activeOrgId, setActiveOrgId } = useAdminAuth();
   const navigate = useNavigate();
   const { theme, setTheme } = useTheme();
   const { pathname } = useLocation();
   const activeOrg = organizations.find(o => o.id === activeOrgId);
-  const activeOrgLabel = activeOrg?.name || (isSuperAdmin ? 'All Organizations' : 'Select org');
+  const activeOrgLabel = activeOrg?.name || (isSuperAdmin ? 'All Organizations' : isAdmin ? 'Select org' : user?.name || 'Account');
 
   // Table search, filters and sort live in the query string and describe one
   // org's data (a team or timezone filter means nothing in the next org), so
@@ -105,7 +107,7 @@ export function AdminSidebar() {
           <img src="/logo.png" alt="Daily Dose" className="size-7 rounded-lg shrink-0" />
           <div className="flex-1 truncate group-data-[collapsible=icon]:hidden">
             <span className="text-sidebar-primary font-semibold text-sm">Daily Dose</span>
-            <span className="text-sidebar-muted text-xs ml-1.5">Admin</span>
+            {isAdmin && <span className="text-sidebar-muted text-xs ml-1.5">Admin</span>}
           </div>
           <SidebarTrigger className="text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-accent-foreground" />
         </div>
@@ -115,7 +117,7 @@ export function AdminSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               {navItems
-                .filter(item => !item.superAdminOnly || isSuperAdmin)
+                .filter(item => (item.self || isAdmin) && (!item.superAdminOnly || isSuperAdmin))
                 .map(({ to, icon: Icon, label, badge }) => (
                   <SidebarMenuItem key={to}>
                     <SidebarMenuButton asChild isActive={pathname === to || pathname.startsWith(`${to}/`)} tooltip={label}>

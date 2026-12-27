@@ -6,7 +6,7 @@ import PageTransition from "./components/PageTransition";
 import { Navbar } from "./components/Navbar";
 import ScrollToTop from "./components/ScrollToTop";
 import Loading from "./components/Loading";
-import { AdminLayout } from "./components/admin/AdminLayout";
+import { AdminLayout, AdminOnly } from "./components/admin/AdminLayout";
 
 // Lazy load pages
 const Home = lazy(() => import("./pages/Home"));
@@ -32,6 +32,7 @@ const AdminHolidays = lazy(() => import('./pages/admin/Holidays'));
 const AdminScheduler = lazy(() => import('./pages/admin/Scheduler'));
 const AdminActivity = lazy(() => import('./pages/admin/Activity'));
 const AdminTokens = lazy(() => import('./pages/admin/Tokens'));
+const AdminMyOverview = lazy(() => import('./pages/admin/MyOverview'));
 const AdminMcpUsage = lazy(() => import('./pages/admin/McpUsage'));
 
 function App() {
@@ -52,16 +53,20 @@ function App() {
             <Route path="/admin/login" element={<AdminLogin />} />
             <Route path="/admin" element={<AdminLayout />}>
               <Route index element={<Navigate to="/admin/dashboard" replace />} />
-              <Route path="dashboard" element={<AdminDashboard />} />
-              <Route path="organizations" element={<AdminOrganizations />} />
-              <Route path="teams" element={<AdminTeams />} />
-              <Route path="approvals" element={<AdminApprovals />} />
-              <Route path="members" element={<AdminMembers />} />
-              <Route path="standups" element={<AdminStandups />} />
-              <Route path="holidays" element={<AdminHolidays />} />
-              <Route path="scheduler" element={<AdminScheduler />} />
-              <Route path="activity" element={<AdminActivity />} />
-              <Route path="mcp-usage" element={<AdminMcpUsage />} />
+              <Route element={<AdminOnly />}>
+                <Route path="dashboard" element={<AdminDashboard />} />
+                <Route path="organizations" element={<AdminOrganizations />} />
+                <Route path="teams" element={<AdminTeams />} />
+                <Route path="approvals" element={<AdminApprovals />} />
+                <Route path="members" element={<AdminMembers />} />
+                <Route path="standups" element={<AdminStandups />} />
+                <Route path="holidays" element={<AdminHolidays />} />
+                <Route path="scheduler" element={<AdminScheduler />} />
+                <Route path="activity" element={<AdminActivity />} />
+                <Route path="mcp-usage" element={<AdminMcpUsage />} />
+              </Route>
+              {/* Every signed-in member, admin or not. */}
+              <Route path="my" element={<AdminMyOverview />} />
               <Route path="tokens" element={<AdminTokens />} />
               {/* A removed or mistyped admin URL, e.g. an old /admin/zoho bookmark. */}
               <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />

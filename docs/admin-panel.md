@@ -47,7 +47,7 @@ receiver.app.use("/api/admin", adminRouter);
 
 ## Access model
 
-Two tiers of access, both requiring the user to **already exist as a `User`**
+Three tiers of access, all requiring the user to **already exist as a `User`**
 in the database (i.e. they have interacted with the bot at least once):
 
 | Tier                | Backed by                                                               | Can see                                                                   | Granted via                                                                  |
@@ -55,7 +55,12 @@ in the database (i.e. they have interacted with the bot at least once):
 | **Super admin**     | `super_admins` table (row with `revoked_at = null`)                     | Every organization; the **Organizations** page; cross-org aggregate stats | `npm run super-admin:add` (`scripts/addSuperAdmin.js`)                       |
 | **Org admin/owner** | `OrganizationMember` with role `OWNER` or `ADMIN` and `isActive = true` | Only the orgs they own/administer                                         | Existing Slack role (`/dd-org-promote`) or the panel's **Add Member** action |
 
-A user with **neither** is rejected at login (`?error=not_authorized`).
+| **Member** | Any `User` row | Only their own data: **My Overview** (teams, leaves, standups) and **My Tokens** | Using the bot in Slack |
+
+A member with neither admin tier can still sign in. The frontend hides the admin
+nav items from them and `AdminOnly` (in `AdminLayout.tsx`) redirects the admin
+pages to `/admin/my`; the real boundary is the API, where every org-scoped route
+calls `verifyOrgAccess` and the self-service routes read `req.adminUser` only.
 
 Middleware in `src/routes/admin.js`:
 
@@ -79,12 +84,12 @@ Middleware in `src/routes/admin.js`:
    `ADMIN_OAUTH_REDIRECT_URI`). The server validates `state`, exchanges `code`
    for a user token, and reads the Slack user identity.
 3. The Slack user is matched to a `User` row. If not found →
-   `?error=not_registered`. If found but neither super admin nor org admin →
-   `?error=not_authorized`.
+   `?error=not_registered`. Any registered user gets a session, admin or not.
 4. On success, a random 32-byte session token is stored in `sessions`
    (`expires_at` = 7 days out, with `ip_address`/`user_agent`) and set as an
    **httpOnly** cookie `admin_session` (`secure` in production, `sameSite=lax`,
-   7-day `maxAge`). The user is redirected to `/admin/dashboard`.
+   7-day `maxAge`). The user is redirected to `/admin/dashboard`, which sends
+   a plain member on to `/admin/my`.
 5. **Logout** (`POST /api/admin/auth/logout`) deletes the session row and clears
    the cookie.
 
@@ -125,8 +130,9 @@ setting `revoked_at` on the row.
 ## Navigation
 
 `AdminSidebar` shows these items (icons in parentheses). **Organizations** is
-visible to super admins only; the rest are always shown but operate on the
-active org.
+visible to super admins only; the org-scoped items are shown to org admins and
+super admins and operate on the active org. A plain member sees only the two
+**Self** items.
 
 | Nav item      | Route                  | Icon            | Scope                |
 | ------------- | ---------------------- | --------------- | -------------------- |
@@ -140,6 +146,7 @@ active org.
 | Scheduler     | `/admin/scheduler`     | Clock           | Org                  |
 | Activity      | `/admin/activity`      | Activity        | Org                  |
 | MCP Usage     | `/admin/mcp-usage`     | BarChart3       | Org                  |
+| My Overview   | `/admin/my`            | UserRound       | Self (current user)  |
 | My Tokens     | `/admin/tokens`        | Key             | Self (current user)  |
 
 `AdminLayout` guards every admin route: it shows a loading state while the auth
@@ -154,8 +161,7 @@ user.
 
 Single **Sign in with Slack** button → `/api/admin/auth/slack`. Renders a
 human-readable message for each `?error=` returned by the OAuth callback:
-`invalid_state`, `oauth_denied`, `oauth_failed`, `not_registered`,
-`not_authorized`.
+`invalid_state`, `oauth_denied`, `oauth_failed`, `not_registered`.
 
 ### Dashboard (`/admin/dashboard`)
 
@@ -359,6 +365,10 @@ Actions:
   - Add to a team → `POST /team-members` (`{ userId, teamId, role }`, role
     `MEMBER`/`ADMIN`). Reactivates a prior soft-deleted membership if present.
   - Remove from a team → `DELETE /team-members/:id` (soft delete).
+- **Standup history** (per member) → opens a modal with the shared
+  `StandupHistory` component on `GET /members/:id/standups`: that member's
+  responses in the active org, newest first, last 30 days unless a date range is
+  picked.
 - **Change Role** → `PUT /members/:id` (`{ role }`, one of
   `OWNER`/`ADMIN`/`MEMBER`).
 - **Remove** → `DELETE /members/:id` (soft delete from the org).
@@ -507,6 +517,18 @@ The chart plots the six busiest users, folding the remainder into an "Other"
 series; hues are keyed to user identity, so changing the day range never
 repaints a surviving series.
 
+### My Overview (`/admin/my`)
+
+Read-only page for the signed-in user, open to every member. Three sections:
+
+- **My teams** (`GET /my/teams`): active memberships of active, approved teams
+  across all the user's orgs, with role, reminder and posting time, timezone and
+  the `receiveNotifications` flag.
+- **My leaves** (`GET /my/leaves`): the user's leaves, newest first. Leaves are
+  still set and cancelled in Slack (`/dd-leave-set`, `/dd-leave-cancel`).
+- **My standups** (`GET /my/standups`): the `StandupHistory` component, last 30
+  days unless a date range is picked.
+
 ### My Tokens (`/admin/tokens`)
 
 Self-service management of the **logged-in user's own** personal access tokens
@@ -529,48 +551,52 @@ All routes are under `/api/admin` and require the `admin_session` cookie
 (`requireAuth`) unless noted. Org-scoped routes call `verifyOrgAccess` —
 super admin, or `OWNER`/`ADMIN` of the target org.
 
-| Method | Path                                   | Access          | Notes                                                 |
-| ------ | -------------------------------------- | --------------- | ----------------------------------------------------- |
-| GET    | `/me`                                  | auth            | Current user, `isSuperAdmin`, owned/admin orgs        |
-| GET    | `/auth/slack`                          | public          | Start Slack OAuth                                     |
-| GET    | `/auth/callback`                       | public          | OAuth redirect target; sets session cookie            |
-| POST   | `/auth/logout`                         | auth            | Delete session, clear cookie                          |
-| GET    | `/stats`                               | auth            | Global (super admin, no `orgId`) or org-scoped; below |
-| GET    | `/organizations`                       | **super admin** | List orgs with team/member counts                     |
-| POST   | `/organizations`                       | **super admin** | Create org                                            |
-| PUT    | `/organizations/:id`                   | **super admin** | Update org                                            |
-| PATCH  | `/organizations/:id/toggle`            | **super admin** | Flip `isActive`                                       |
-| DELETE | `/organizations/:id`                   | **super admin** | **Hard delete** (cascades)                            |
-| GET    | `/teams?orgId=`                        | org             | Non-deleted teams (includes `status`)                 |
-| GET    | `/teams/pending?orgId=`                | org             | `PENDING` teams + proposer, oldest first              |
-| POST   | `/teams`                               | org             | Create team (resolves `channelName`)                  |
-| PUT    | `/teams/:id`                           | org             | Update name/times/timezone/active                     |
-| POST   | `/teams/:id/approve`                   | org             | `PENDING` → `ACTIVE`, schedules, DMs proposer         |
-| POST   | `/teams/:id/reject`                    | org             | Delete the pending team, DMs proposer                 |
-| POST   | `/teams/:id/migrate-members`           | org             | Move/copy active members (not to/from PENDING)        |
-| DELETE | `/teams/:id`                           | org             | Soft delete (409 on a PENDING team)                   |
-| GET    | `/members?orgId=&role=`                | org             | Active org members + teams + last standup             |
-| POST   | `/members`                             | org             | Add/reactivate org member                             |
-| PUT    | `/members/:id`                         | org             | Change role                                           |
-| DELETE | `/members/:id`                         | org             | Soft delete from org                                  |
-| POST   | `/team-members`                        | org             | Add/reactivate team membership                        |
-| DELETE | `/team-members/:id`                    | org             | Soft delete team membership                           |
-| GET    | `/holidays?orgId=`                     | org             | List holidays                                         |
-| POST   | `/holidays`                            | org             | Create holiday                                        |
-| PUT    | `/holidays/:id`                        | org             | Update holiday                                        |
-| DELETE | `/holidays/:id`                        | org             | Hard delete holiday                                   |
-| POST   | `/holidays/import/preview`             | org             | Parse an uploaded holiday file, return preview        |
-| POST   | `/holidays/import`                     | org             | Bulk create/update from a confirmed preview           |
-| GET    | `/standups?orgId=&startDate=&endDate=` | org             | Summaries (default last 7 days)                       |
-| GET    | `/standups/:teamId/:date`              | org             | Individual responses                                  |
-| GET    | `/scheduler?orgId=`                    | org             | Per-team cron job status                              |
-| GET    | `/stats/charts?orgId=&days=`           | org             | Dashboard time series (window clamped 7–90); below    |
-| GET    | `/activity?orgId=&limit=`              | org             | Recent submissions (max 200)                          |
-| GET    | `/tokens`                              | auth            | List caller's own MCP tokens (no secrets)             |
-| POST   | `/tokens`                              | auth            | Mint caller's MCP token (raw value once)              |
-| DELETE | `/tokens/:id`                          | auth            | Revoke one of the caller's tokens                     |
-| GET    | `/connections`                         | auth            | List caller's connected OAuth clients                 |
-| DELETE | `/connections/:clientId`               | auth            | Disconnect a client (revoke its grants)               |
+| Method | Path                                        | Access          | Notes                                                 |
+| ------ | ------------------------------------------- | --------------- | ----------------------------------------------------- |
+| GET    | `/me`                                       | auth            | Current user, `isSuperAdmin`, owned/admin orgs        |
+| GET    | `/auth/slack`                               | public          | Start Slack OAuth                                     |
+| GET    | `/auth/callback`                            | public          | OAuth redirect target; sets session cookie            |
+| POST   | `/auth/logout`                              | auth            | Delete session, clear cookie                          |
+| GET    | `/stats`                                    | auth            | Global (super admin, no `orgId`) or org-scoped; below |
+| GET    | `/organizations`                            | **super admin** | List orgs with team/member counts                     |
+| POST   | `/organizations`                            | **super admin** | Create org                                            |
+| PUT    | `/organizations/:id`                        | **super admin** | Update org                                            |
+| PATCH  | `/organizations/:id/toggle`                 | **super admin** | Flip `isActive`                                       |
+| DELETE | `/organizations/:id`                        | **super admin** | **Hard delete** (cascades)                            |
+| GET    | `/teams?orgId=`                             | org             | Non-deleted teams (includes `status`)                 |
+| GET    | `/teams/pending?orgId=`                     | org             | `PENDING` teams + proposer, oldest first              |
+| POST   | `/teams`                                    | org             | Create team (resolves `channelName`)                  |
+| PUT    | `/teams/:id`                                | org             | Update name/times/timezone/active                     |
+| POST   | `/teams/:id/approve`                        | org             | `PENDING` → `ACTIVE`, schedules, DMs proposer         |
+| POST   | `/teams/:id/reject`                         | org             | Delete the pending team, DMs proposer                 |
+| POST   | `/teams/:id/migrate-members`                | org             | Move/copy active members (not to/from PENDING)        |
+| DELETE | `/teams/:id`                                | org             | Soft delete (409 on a PENDING team)                   |
+| GET    | `/members?orgId=&role=`                     | org             | Active org members + teams + last standup             |
+| POST   | `/members`                                  | org             | Add/reactivate org member                             |
+| PUT    | `/members/:id`                              | org             | Change role                                           |
+| DELETE | `/members/:id`                              | org             | Soft delete from org                                  |
+| GET    | `/members/:id/standups?startDate=&endDate=` | org             | One member's responses in their org (default 30 days) |
+| POST   | `/team-members`                             | org             | Add/reactivate team membership                        |
+| DELETE | `/team-members/:id`                         | org             | Soft delete team membership                           |
+| GET    | `/holidays?orgId=`                          | org             | List holidays                                         |
+| POST   | `/holidays`                                 | org             | Create holiday                                        |
+| PUT    | `/holidays/:id`                             | org             | Update holiday                                        |
+| DELETE | `/holidays/:id`                             | org             | Hard delete holiday                                   |
+| POST   | `/holidays/import/preview`                  | org             | Parse an uploaded holiday file, return preview        |
+| POST   | `/holidays/import`                          | org             | Bulk create/update from a confirmed preview           |
+| GET    | `/standups?orgId=&startDate=&endDate=`      | org             | Summaries (default last 7 days)                       |
+| GET    | `/standups/:teamId/:date`                   | org             | Individual responses                                  |
+| GET    | `/scheduler?orgId=`                         | org             | Per-team cron job status                              |
+| GET    | `/stats/charts?orgId=&days=`                | org             | Dashboard time series (window clamped 7–90); below    |
+| GET    | `/activity?orgId=&limit=`                   | org             | Recent submissions (max 200)                          |
+| GET    | `/my/teams`                                 | auth            | Caller's active team memberships, all orgs            |
+| GET    | `/my/standups?startDate=&endDate=`          | auth            | Caller's own responses (default last 30 days)         |
+| GET    | `/my/leaves`                                | auth            | Caller's leaves, newest first                         |
+| GET    | `/tokens`                                   | auth            | List caller's own MCP tokens (no secrets)             |
+| POST   | `/tokens`                                   | auth            | Mint caller's MCP token (raw value once)              |
+| DELETE | `/tokens/:id`                               | auth            | Revoke one of the caller's tokens                     |
+| GET    | `/connections`                              | auth            | List caller's connected OAuth clients                 |
+| DELETE | `/connections/:clientId`                    | auth            | Disconnect a client (revoke its grants)               |
 
 ### `GET /stats` response shapes
 

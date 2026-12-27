@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useNavigate, Outlet } from 'react-router';
+import { Navigate, useNavigate, Outlet } from 'react-router';
 import { AdminAuthProvider, useAdminAuthContext } from '../../context/AdminAuthContext';
 import { AdminSidebar } from './AdminSidebar';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
@@ -42,6 +42,12 @@ function AdminLayoutInner() {
       </SidebarProvider>
     </TooltipProvider>
   );
+}
+
+/** Wraps the pages only an org admin or super admin can use: a plain member lands on their own overview. */
+export function AdminOnly() {
+  const { isAdmin } = useAdminAuthContext();
+  return isAdmin ? <Outlet /> : <Navigate to="/admin/my" replace />;
 }
 
 export function AdminLayout() {
