@@ -5,6 +5,7 @@ import {
   History,
   Book,
   Github,
+  LogIn,
   Menu,
   X,
   Home as HomeIcon,
@@ -174,6 +175,19 @@ export const Navbar = () => {
               GitHub
             </a>
 
+            {/* A full page load: the admin panel is its own route tree. */}
+            <a
+              href="/admin"
+              className={`px-3 py-2 rounded-md text-sm font-medium transition-colors flex items-center gap-2 ${
+                isLanding
+                  ? "text-slate-400 hover:text-brand-cyan"
+                  : "text-text-secondary hover:text-brand-cyan"
+              }`}
+            >
+              <LogIn size={16} />
+              Admin Login
+            </a>
+
             {!isLanding && (
               <div className="ml-2 pl-2 border-l border-border-default">
                 <ThemeToggle />
@@ -225,6 +239,17 @@ export const Navbar = () => {
                 {item.label}
               </Link>
             ))}
+            <a
+              href="/admin"
+              className={`flex items-center gap-2 px-3 py-2 rounded-md text-base font-medium ${
+                isLanding
+                  ? "text-slate-400 hover:text-white"
+                  : "text-text-secondary hover:text-text-primary"
+              }`}
+            >
+              <LogIn size={18} />
+              Admin Login
+            </a>
           </div>
         </div>
       )}
