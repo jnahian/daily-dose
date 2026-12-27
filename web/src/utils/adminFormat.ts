@@ -46,6 +46,26 @@ export function toDateParam(value: string | Date | null | undefined): string {
   return parseDay(value)?.format('YYYY-MM-DD') ?? '';
 }
 
+/**
+ * A `YYYY-MM-DD` param as a `Date` at the viewer's local midnight, which is
+ * what a calendar picker works in. Undefined when there is none.
+ */
+export function dateParamToLocalDate(param: string | null | undefined): Date | undefined {
+  if (!param) return undefined;
+  const date = dayjs(param);
+  return date.isValid() ? date.toDate() : undefined;
+}
+
+/** Today at the viewer's local midnight, as a calendar picker's reference day. */
+export function localToday(): Date {
+  return dayjs().startOf('day').toDate();
+}
+
+/** The day a calendar picker returned (a local `Date`) as `YYYY-MM-DD`. */
+export function localDateToParam(date: Date): string {
+  return dayjs(date).format('YYYY-MM-DD');
+}
+
 /** The year of a calendar date as `YYYY`, or '' when there is none. */
 export function yearOf(value: string | Date | null | undefined): string {
   return parseDay(value)?.format('YYYY') ?? '';

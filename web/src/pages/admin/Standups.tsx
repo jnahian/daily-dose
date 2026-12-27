@@ -4,10 +4,10 @@ import { X, MessageSquare } from 'lucide-react';
 import { DataTable, type TableFilter } from '../../components/admin/DataTable';
 import { AdminModal } from '../../components/admin/AdminModal';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
-import { formatDate, toDateParam } from '../../utils/adminFormat';
+import { dateParamToLocalDate, formatDate, localDateToParam, localToday, toDateParam } from '../../utils/adminFormat';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { Page, PageHeader, PageTitle } from '@/components/ui/page';
 import { Spinner } from '@/components/ui/spinner';
 
@@ -64,14 +64,20 @@ export default function AdminStandups() {
     }, { replace: true });
   };
 
-  const setRange = (key: 'from' | 'to', value: string) => {
+  const setRange = (range: { from: Date; to: Date }) => {
     setParams(prev => {
       const next = new URLSearchParams(prev);
-      if (value) next.set(key, value);
-      else next.delete(key);
+      next.set('from', localDateToParam(range.from));
+      next.set('to', localDateToParam(range.to));
       return next;
     }, { replace: true });
   };
+
+  // Given up front so the button can name a preset ("Last 30 days") before
+  // the picker has been opened, e.g. after a reload.
+  const today = useMemo(() => localToday(), []);
+  const fromDate = dateParamToLocalDate(from);
+  const toDate = dateParamToLocalDate(to);
 
   useEffect(() => {
     if (!activeOrgId) return;
@@ -173,14 +179,11 @@ export default function AdminStandups() {
         defaultSort={{ key: 'standupDate', direction: 'desc' }}
         toolbar={
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <label className="flex items-center gap-1.5">
-              From
-              <Input type="date" value={from} max={to || undefined} onChange={e => setRange('from', e.target.value)} className="w-auto" />
-            </label>
-            <label className="flex items-center gap-1.5">
-              To
-              <Input type="date" value={to} min={from || undefined} onChange={e => setRange('to', e.target.value)} className="w-auto" />
-            </label>
+            <DateRangePicker
+              value={fromDate && toDate ? { from: fromDate, to: toDate } : undefined}
+              onValueChange={setRange}
+              today={today}
+            />
             {(from || to) && (
               <Button variant="ghost" size="xs" onClick={() => clearParams('from', 'to')}>
                 <X aria-hidden /> Clear dates
