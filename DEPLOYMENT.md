@@ -340,6 +340,30 @@ Production deploys run from `.github/workflows/deploy-version.yml` when a `v*.*.
 7. Starts the app with PM2 and runs `pm2 save`
 8. Checks `/health`
 
+### Web-only release
+
+A change that only touches `web/` (the public site or the admin panel UI) can go out without a bot release or a restart, by pushing a `web-v*.*.*` tag:
+
+```bash
+git checkout main && git pull
+git tag web-v1.0.0
+git push origin web-v1.0.0
+```
+
+`.github/workflows/deploy-web.yml` then:
+
+1. Builds `web/` from that tag on the GitHub runner
+2. Uploads the build to `web/dist.new` on the VPS
+3. Swaps it in as `web/dist` and checks `/` and `/admin` return 200
+
+The bot keeps running: Express serves `web/dist` from disk. Only static files change; the bot's code, dependencies and database stay on the released `v*.*.*` tag. The workflow can also be run by hand from the Actions tab, which builds the branch it is run on.
+
+A web release notifies nobody. The changelog announcement (org channels and user DMs) is sent by the bot when it starts, from the `changelog.json` in its own tagged checkout; a web release neither restarts the bot nor changes that checkout. A new `changelog.json` entry published by a web tag only appears on the public changelog page.
+
+Web tags have their own numbering, independent of the bot's version. A normal `v*.*.*` release still rebuilds the web app from its own tag (step 5 above), so it never needs a web tag as well.
+
+**A web release can run ahead of the bot.** The backend the web app talks to, including the admin API in `src/routes/admin.js`, only changes with a `v*.*.*` release. Don't web-tag a frontend change that needs a new or changed API: ship it with a full release.
+
 `.github/workflows/deploy.yml` (deploy on every push to `main`) is disabled in GitHub. Leave it off: it runs `git pull origin main` and `prisma db push`, which fight the tag checkout and the migration history above.
 
 ## Running in Production (PM2)

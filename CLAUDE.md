@@ -357,6 +357,7 @@ Jest is the test runner. Tests live in `test/`; run them with `npm test` (also `
 
 ### Deployment & Infrastructure
 
+- **Two deploy paths**: a `v*.*.*` tag deploys everything (bot, migrations, Slack manifest, web build) via `deploy-version.yml`; a `web-v*.*.*` tag deploys only the web app (public site and admin panel UI) via `deploy-web.yml`, with no bot restart. The admin API is backend, so a frontend change that needs a new or changed API must go out with a full release, not a web tag.
 - **`DEPLOYMENT.md`** is authoritative for production setup (Hetzner VPS, Nginx, GitHub Actions, Supabase, Slack app config). Read it before changing infra-touching code.
 - **`docker-compose.yml`** — local containerized stack.
 - **`ecosystem.config.js`** — PM2 process config used in production.
