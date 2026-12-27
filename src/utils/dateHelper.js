@@ -134,6 +134,7 @@ module.exports = {
   isWorkingDay,
   isWorkingDayPure,
   getDayOfWeekIso,
+  toIsoDate,
   getHolidayDateSet,
   getOrgDefaultWorkDays,
   formatTime12Hour,
