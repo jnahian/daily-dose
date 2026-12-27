@@ -3,7 +3,11 @@ const express = require("express");
 const router = express.Router();
 const prisma = require("../config/prisma");
 const { WebClient } = require("@slack/web-api");
-const slackClient = new WebClient(process.env.BOT_TOKEN);
+// BOT_TOKEN is the older name for the same bot token; fall back to the one the
+// Bolt app uses so a .env that only sets SLACK_BOT_TOKEN still works here.
+const slackClient = new WebClient(
+  process.env.BOT_TOKEN || process.env.SLACK_BOT_TOKEN
+);
 const crypto = require("crypto");
 const schedulerService = require("../services/schedulerService");
 const teamService = require("../services/teamService");

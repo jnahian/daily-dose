@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Admin API Slack client falls back to `SLACK_BOT_TOKEN`. `src/routes/admin.js` built its `WebClient` from `BOT_TOKEN` only, which the production `.env` did not set, so every Slack call from the admin panel ran without a token: the `/me` profile picture lookup, channel lookup by name, org channel creation and the panel's Slack post. It now uses `BOT_TOKEN || SLACK_BOT_TOKEN`.
 - Admin dashboard "Today's Completion" and the super-admin "Standups Today" compared the `standup_date` calendar column against server-local midnight, and completion divided by every active team member regardless of leave, work days or holidays. Both now use the calendar-day rules above.
 - Admin dashboard completion chart: the top y-axis label ("100%") was clipped.
 
