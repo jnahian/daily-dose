@@ -149,18 +149,18 @@ export default function AdminTokens() {
       <SectionTitle>MCP access tokens</SectionTitle>
       <DataTable
         columns={[
-          { key: 'name', label: 'Name', render: (t: McpToken) => t.name || <span className="text-muted-foreground">Unnamed token</span> },
+          { key: 'name', label: 'Name', sort: 'text', render: (t: McpToken) => t.name || <span className="text-muted-foreground">Unnamed token</span> },
           {
-            key: 'status', label: 'Status',
+            key: 'status', label: 'Status', sort: 'text',
             // Derived column — the row has no `status` field to fall back to.
             value: (t: McpToken) => (t.revoked_at ? 'Revoked' : 'Active'),
             render: (t: McpToken) => (
               <StatusBadge variant={t.revoked_at ? 'inactive' : 'active'} label={t.revoked_at ? 'Revoked' : 'Active'} />
             ),
           },
-          { key: 'created_at', label: 'Created', value: (t: McpToken) => formatDateTime(t.created_at), render: (t: McpToken) => formatDateTime(t.created_at) },
-          { key: 'last_used_at', label: 'Last used', value: (t: McpToken) => formatDateTime(t.last_used_at), render: (t: McpToken) => formatDateTime(t.last_used_at) },
-          { key: 'expires_at', label: 'Expires', value: (t: McpToken) => formatDateTime(t.expires_at), render: (t: McpToken) => formatDateTime(t.expires_at) },
+          { key: 'created_at', label: 'Created', sort: 'date', sortValue: (t: McpToken) => t.created_at, value: (t: McpToken) => formatDateTime(t.created_at), render: (t: McpToken) => formatDateTime(t.created_at) },
+          { key: 'last_used_at', label: 'Last used', sort: 'date', sortValue: (t: McpToken) => t.last_used_at, value: (t: McpToken) => formatDateTime(t.last_used_at), render: (t: McpToken) => formatDateTime(t.last_used_at) },
+          { key: 'expires_at', label: 'Expires', sort: 'date', sortValue: (t: McpToken) => t.expires_at, value: (t: McpToken) => formatDateTime(t.expires_at), render: (t: McpToken) => formatDateTime(t.expires_at) },
           {
             key: 'actions', label: '', searchable: false,
             render: (t: McpToken) =>
@@ -178,6 +178,17 @@ export default function AdminTokens() {
           },
         ]}
         rows={tokens}
+        filters={[
+          {
+            key: 'status', label: 'Status',
+            options: [
+              { value: 'active', label: 'Active' },
+              { value: 'revoked', label: 'Revoked' },
+            ],
+            matches: (t: McpToken, v) => (t.revoked_at ? 'revoked' : 'active') === v,
+          },
+        ]}
+        defaultSort={{ key: 'created_at', direction: 'desc' }}
         emptyMessage="No tokens yet. Generate one to connect the Daily Dose MCP server."
       />
       </Section>
@@ -192,9 +203,9 @@ export default function AdminTokens() {
       </SectionHeader>
       <DataTable
         columns={[
-          { key: 'clientName', label: 'Client', render: (c: Connection) => c.clientName || <span className="text-muted-foreground">Unknown client</span> },
-          { key: 'createdAt', label: 'Connected', value: (c: Connection) => formatDateTime(c.createdAt), render: (c: Connection) => formatDateTime(c.createdAt) },
-          { key: 'lastUsedAt', label: 'Last used', value: (c: Connection) => formatDateTime(c.lastUsedAt), render: (c: Connection) => formatDateTime(c.lastUsedAt) },
+          { key: 'clientName', label: 'Client', sort: 'text', render: (c: Connection) => c.clientName || <span className="text-muted-foreground">Unknown client</span> },
+          { key: 'createdAt', label: 'Connected', sort: 'date', sortValue: (c: Connection) => c.createdAt, value: (c: Connection) => formatDateTime(c.createdAt), render: (c: Connection) => formatDateTime(c.createdAt) },
+          { key: 'lastUsedAt', label: 'Last used', sort: 'date', sortValue: (c: Connection) => c.lastUsedAt, value: (c: Connection) => formatDateTime(c.lastUsedAt), render: (c: Connection) => formatDateTime(c.lastUsedAt) },
           {
             key: 'actions', label: '', searchable: false,
             render: (c: Connection) => (
@@ -211,6 +222,8 @@ export default function AdminTokens() {
           },
         ]}
         rows={connections}
+        urlPrefix="clients."
+        defaultSort={{ key: 'createdAt', direction: 'desc' }}
         emptyMessage="No connected clients yet."
       />
       </Section>

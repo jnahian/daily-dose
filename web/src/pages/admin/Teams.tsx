@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Plus, Pencil, Trash2, ArrowRightLeft } from 'lucide-react';
 import { DataTable } from '../../components/admin/DataTable';
 import { StatusBadge } from '../../components/admin/StatusBadge';
@@ -54,6 +54,13 @@ export default function AdminTeams() {
   const [migrateForm, setMigrateForm] = useState(emptyMigrateForm);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const timezoneOptions = useMemo(
+    () => [...new Set(teams.map(t => t.timezone).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b))
+      .map(tz => ({ value: tz, label: tz })),
+    [teams]
+  );
 
   useEffect(() => {
     if (!activeOrgId) return;
@@ -203,14 +210,14 @@ export default function AdminTeams() {
       <DataTable
         key={activeOrgId}
         columns={[
-          { key: 'name', label: 'Name' },
-          { key: 'slackChannelId', label: 'Channel ID' },
-          { key: 'standupTime', label: 'Standup' },
-          { key: 'postingTime', label: 'Posting' },
-          { key: 'timezone', label: 'Timezone' },
-          { key: 'memberCount', label: 'Members' },
+          { key: 'name', label: 'Name', sort: 'text' },
+          { key: 'slackChannelId', label: 'Channel ID', sort: 'text' },
+          { key: 'standupTime', label: 'Standup', sort: 'text' },
+          { key: 'postingTime', label: 'Posting', sort: 'text' },
+          { key: 'timezone', label: 'Timezone', sort: 'text' },
+          { key: 'memberCount', label: 'Members', sort: 'number' },
           {
-            key: 'isActive', label: 'Status',
+            key: 'isActive', label: 'Status', sort: 'text',
             // A PENDING team carries isActive=true but is deliberately unscheduled,
             // so status wins over isActive here.
             value: (t) => t.status === 'PENDING' ? 'Pending' : t.isActive ? 'Active' : 'Inactive',
@@ -258,6 +265,24 @@ export default function AdminTeams() {
           }
         ]}
         rows={teams}
+        filters={[
+          {
+            key: 'status', label: 'Status',
+            options: [
+              { value: 'active', label: 'Active' },
+              { value: 'inactive', label: 'Inactive' },
+              { value: 'pending', label: 'Pending' },
+            ],
+            // Same precedence as the Status column: PENDING wins over isActive.
+            matches: (t, v) => (t.status === 'PENDING' ? 'pending' : t.isActive ? 'active' : 'inactive') === v,
+          },
+          {
+            key: 'timezone', label: 'Timezone',
+            options: timezoneOptions,
+            matches: (t, v) => t.timezone === v,
+          },
+        ]}
+        defaultSort={{ key: 'name', direction: 'asc' }}
         emptyMessage="No teams found."
       />
 

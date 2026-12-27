@@ -121,13 +121,13 @@ export default function AdminOrganizations() {
 
       <DataTable
         columns={[
-          { key: 'name', label: 'Name' },
-          { key: 'slackWorkspaceId', label: 'Workspace ID' },
-          { key: 'defaultTimezone', label: 'Timezone' },
-          { key: 'teamCount', label: 'Teams' },
-          { key: 'memberCount', label: 'Members' },
+          { key: 'name', label: 'Name', sort: 'text' },
+          { key: 'slackWorkspaceId', label: 'Workspace ID', sort: 'text' },
+          { key: 'defaultTimezone', label: 'Timezone', sort: 'text' },
+          { key: 'teamCount', label: 'Teams', sort: 'number' },
+          { key: 'memberCount', label: 'Members', sort: 'number' },
           {
-            key: 'isActive', label: 'Status',
+            key: 'isActive', label: 'Status', sort: 'text',
             // Without this the search sees the raw boolean: "Active" matches
             // nothing and "true" matches everything.
             value: (o) => (o.isActive ? 'Active' : 'Inactive'),
@@ -166,6 +166,17 @@ export default function AdminOrganizations() {
           }
         ]}
         rows={orgs}
+        filters={[
+          {
+            key: 'status', label: 'Status',
+            options: [
+              { value: 'active', label: 'Active' },
+              { value: 'inactive', label: 'Inactive' },
+            ],
+            matches: (o, v) => (o.isActive ? 'active' : 'inactive') === v,
+          },
+        ]}
+        defaultSort={{ key: 'name', direction: 'asc' }}
         emptyMessage="No organizations found."
       />
 

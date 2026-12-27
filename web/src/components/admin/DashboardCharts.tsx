@@ -374,7 +374,7 @@ export function DashboardCharts({ orgId, refreshKey = 0, onLoadingChange }: Dash
                                   inside it), so it is reachable by keyboard. */}
                               {submitted ? (
                                 <Link
-                                  to={`/admin/standups?date=${toDateParam(day)}`}
+                                  to={`/admin/standups?from=${toDateParam(day)}&to=${toDateParam(day)}`}
                                   className="block rounded-[2px] outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring focus-visible:outline-solid"
                                 >
                                   {cell}

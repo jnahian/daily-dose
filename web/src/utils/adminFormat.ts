@@ -46,6 +46,11 @@ export function toDateParam(value: string | Date | null | undefined): string {
   return parseDay(value)?.format('YYYY-MM-DD') ?? '';
 }
 
+/** The year of a calendar date as `YYYY`, or '' when there is none. */
+export function yearOf(value: string | Date | null | undefined): string {
+  return parseDay(value)?.format('YYYY') ?? '';
+}
+
 /** Formats a timestamp as "26 Mar, 26 · 14:05" in the viewer's local time. */
 export function formatDateTime(value: string | Date | null | undefined): string {
   return parseInstant(value)?.format(`${DAY} [·] HH:mm`) ?? EM_DASH;
@@ -70,6 +75,17 @@ export function dateStatus(value: string | Date | null | undefined): HolidayStat
   const today = dayjs().format('YYYY-MM-DD');
   if (key === today) return 'today';
   return key > today ? 'upcoming' : 'passed';
+}
+
+/**
+ * True when a calendar date falls within the last `days` calendar days, today
+ * included. Same two-clock rule as `dateStatus`: the stored date reads as UTC,
+ * the cutoff is the viewer's local day. A missing date is not within any range.
+ */
+export function isWithinLastDays(value: string | Date | null | undefined, days: number): boolean {
+  const date = parseDay(value);
+  if (!date) return false;
+  return date.format('YYYY-MM-DD') > dayjs().subtract(days, 'day').format('YYYY-MM-DD');
 }
 
 /** Formats a timestamp as "14:05" in the viewer's local time. */

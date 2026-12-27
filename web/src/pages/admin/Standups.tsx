@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { X } from 'lucide-react';
-import { DataTable } from '../../components/admin/DataTable';
+import { DataTable, type TableFilter } from '../../components/admin/DataTable';
 import { AdminModal } from '../../components/admin/AdminModal';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
 import { formatDate, toDateParam } from '../../utils/adminFormat';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Page, PageHeader, PageTitle } from '@/components/ui/page';
 import { Spinner } from '@/components/ui/spinner';
 
@@ -31,6 +32,10 @@ interface Response {
   submittedAt: string;
 }
 
+/** Same maths as the Rate column: a team with no members counts as 0%. */
+const rate = (r: StandupRow) =>
+  r.totalMembers > 0 ? Math.round((r.submittedCount / r.totalMembers) * 100) : 0;
+
 export default function AdminStandups() {
   const { activeOrgId } = useAdminAuth();
   const [rows, setRows] = useState<StandupRow[]>([]);
@@ -40,15 +45,16 @@ export default function AdminStandups() {
   const [responses, setResponses] = useState<Response[]>([]);
   const [loadingResponses, setLoadingResponses] = useState(false);
 
-  // Deep links from the dashboard: `teamId` + `date` opens that day's
-  // responses, `date` alone narrows the list to one day, `teamId` alone to one
-  // team. `team` carries the team name for the modal title.
+  // `teamId` is the table's Team filter, and with `date` it is also the
+  // dashboard's deep link that opens that day's responses (`team` carries the
+  // team name for the modal title). `from` and `to` are the date range, owned
+  // by this page because they change what is fetched.
   const [params, setParams] = useSearchParams();
   const teamId = params.get('teamId');
   const date = toDateParam(params.get('date')) || null;
   const teamParam = params.get('team');
-  const dateFilter = teamId ? null : date;
-  const teamFilter = date ? null : teamId;
+  const from = toDateParam(params.get('from'));
+  const to = toDateParam(params.get('to'));
 
   const clearParams = (...keys: string[]) => {
     setParams(prev => {
@@ -58,13 +64,24 @@ export default function AdminStandups() {
     }, { replace: true });
   };
 
+  const setRange = (key: 'from' | 'to', value: string) => {
+    setParams(prev => {
+      const next = new URLSearchParams(prev);
+      if (value) next.set(key, value);
+      else next.delete(key);
+      return next;
+    }, { replace: true });
+  };
+
   useEffect(() => {
     if (!activeOrgId) return;
-    const range = dateFilter ? `&startDate=${dateFilter}&endDate=${dateFilter}` : '';
+    let cancelled = false;
+    const range = `${from ? `&startDate=${from}` : ''}${to ? `&endDate=${to}` : ''}`;
     fetch(`/api/admin/standups?orgId=${activeOrgId}${range}`, { credentials: 'include' })
       .then(r => r.ok ? r.json() : [])
-      .then(setRows);
-  }, [activeOrgId, dateFilter]);
+      .then(data => { if (!cancelled) setRows(data); });
+    return () => { cancelled = true; };
+  }, [activeOrgId, from, to]);
 
   useEffect(() => {
     if (!teamId || !date) return;
@@ -85,13 +102,37 @@ export default function AdminStandups() {
   const closeResponses = () => {
     setSelected(null);
     setResponses([]);
-    // Only a deep-linked modal owns these params; a plain date or team filter
-    // stays in place when a row's modal is closed.
+    // Only a deep-linked modal owns these params (clearing `teamId` also drops
+    // the Team filter the link applied); a Team filter on its own stays in
+    // place when a row's modal is closed.
     if (teamId && date) clearParams('teamId', 'date', 'team');
   };
 
-  const visibleRows = teamFilter ? rows.filter(r => r.teamId === teamFilter) : rows;
-  const teamFilterName = teamParam || visibleRows[0]?.teamName || 'one team';
+  const filters = useMemo<TableFilter<StandupRow>[]>(() => {
+    const teams = new Map(rows.map(r => [r.teamId, r.teamName]));
+    // A linked team with nothing posted in the range still needs an option, or
+    // the filter that emptied the list could not be seen or cleared.
+    if (teamId && !teams.has(teamId)) teams.set(teamId, teamParam || 'Selected team');
+    return [
+      {
+        key: 'teamId',
+        label: 'Team',
+        options: [...teams]
+          .map(([value, label]) => ({ value, label }))
+          .sort((a, b) => a.label.localeCompare(b.label)),
+        matches: (r, value) => r.teamId === value,
+      },
+      {
+        key: 'completion',
+        label: 'Completion',
+        options: [
+          { value: 'below', label: 'Below 100%' },
+          { value: 'full', label: '100%' },
+        ],
+        matches: (r, value) => (rate(r) === 100) === (value === 'full'),
+      },
+    ];
+  }, [rows, teamId, teamParam]);
 
   const openResponses = async (row: StandupRow) => {
     setSelected(row);
@@ -112,36 +153,46 @@ export default function AdminStandups() {
         <PageTitle>Standups</PageTitle>
       </PageHeader>
       <p className="text-muted-foreground text-sm">Click a row to view individual responses.</p>
-      {(dateFilter || teamFilter) && (
-        <div className="flex items-center gap-1.5">
-          <Badge variant="info">
-            Showing {dateFilter ? formatDate(dateFilter) : teamFilterName}
-          </Badge>
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={() => (dateFilter ? clearParams('date') : clearParams('teamId', 'team'))}
-          >
-            <X aria-hidden /> Clear<span className="sr-only"> {dateFilter ? 'date' : 'team'} filter</span>
-          </Button>
-        </div>
-      )}
       {/* Keyed on the org so switching orgs clears the search box and page. */}
       <DataTable
         key={activeOrgId}
         columns={[
-          { key: 'teamName', label: 'Team' },
-          { key: 'standupDate', label: 'Date', value: (r) => formatDate(r.standupDate), render: (r) => <span className="tabular-nums">{formatDate(r.standupDate)}</span> },
-          { key: 'submittedCount', label: 'Submitted' },
-          { key: 'totalMembers', label: 'Members' },
+          { key: 'teamName', label: 'Team', sort: 'text' },
+          { key: 'standupDate', label: 'Date', value: (r) => formatDate(r.standupDate), render: (r) => <span className="tabular-nums">{formatDate(r.standupDate)}</span>, sort: 'date', sortValue: (r) => r.standupDate },
+          { key: 'submittedCount', label: 'Submitted', sort: 'number' },
+          { key: 'totalMembers', label: 'Members', sort: 'number' },
           {
-            key: 'rate', label: 'Rate',
+            key: 'rate', label: 'Rate', sort: 'number', sortValue: rate,
             // Derived column — the row has no `rate` field to fall back to.
             value: (r) => `${r.totalMembers > 0 ? Math.round((r.submittedCount / r.totalMembers) * 100) : 0}%`,
             render: (r) => `${r.totalMembers > 0 ? Math.round((r.submittedCount / r.totalMembers) * 100) : 0}%`
           }
         ]}
-        rows={visibleRows}
+        rows={rows}
+        filters={filters}
+        defaultSort={{ key: 'standupDate', direction: 'desc' }}
+        toolbar={
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <label className="flex items-center gap-1.5">
+              From
+              <Input type="date" value={from} max={to || undefined} onChange={e => setRange('from', e.target.value)} className="w-auto" />
+            </label>
+            <label className="flex items-center gap-1.5">
+              To
+              <Input type="date" value={to} min={from || undefined} onChange={e => setRange('to', e.target.value)} className="w-auto" />
+            </label>
+            {(from || to) && (
+              <Button variant="ghost" size="xs" onClick={() => clearParams('from', 'to')}>
+                <X aria-hidden /> Clear dates
+              </Button>
+            )}
+            {/* The API starts 7 days back unless told otherwise, so say so:
+                an empty list is otherwise read as "no standups at all". */}
+            {!from && (
+              <span>{to ? 'With no From date, the list starts 7 days ago.' : 'Showing the last 7 days.'}</span>
+            )}
+          </div>
+        }
         onRowClick={openResponses}
         emptyMessage="No standups found."
       />

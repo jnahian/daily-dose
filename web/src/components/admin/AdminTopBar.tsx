@@ -1,4 +1,5 @@
 import { Check, ChevronDown, Laptop, LogOut, Moon, Sun } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router';
 import { useAdminAuth, adminLogout } from '../../hooks/useAdminAuth';
 import { useTheme } from '../../context/ThemeContext';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,16 @@ export function AdminTopBar() {
   const { theme, setTheme } = useTheme();
   const { user, organizations, activeOrgId, setActiveOrgId, isSuperAdmin } = useAdminAuth();
   const activeOrg = organizations.find(o => o.id === activeOrgId);
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+
+  // Table search, filters and sort live in the query string and describe one
+  // org's data (a team or timezone filter means nothing in the next org), so
+  // switching org drops them.
+  const switchOrg = (id: string | null) => {
+    setActiveOrgId(id);
+    navigate(pathname, { replace: true });
+  };
 
   return (
     <header className="h-12 shrink-0 border-b border-divider px-3 flex items-center justify-between gap-2">
@@ -41,7 +52,7 @@ export function AdminTopBar() {
               <DropdownMenuContent className="min-w-48">
                 {isSuperAdmin && (
                   <>
-                    <DropdownMenuItem onSelect={() => setActiveOrgId(null)}>
+                    <DropdownMenuItem onSelect={() => switchOrg(null)}>
                       All Organizations
                       {activeOrgId === null && <Check className="ml-auto" />}
                     </DropdownMenuItem>
@@ -49,7 +60,7 @@ export function AdminTopBar() {
                   </>
                 )}
                 {organizations.map(org => (
-                  <DropdownMenuItem key={org.id} onSelect={() => setActiveOrgId(org.id)}>
+                  <DropdownMenuItem key={org.id} onSelect={() => switchOrg(org.id)}>
                     {org.name}
                     <span className="text-muted-foreground text-xs">{org.role}</span>
                     {org.id === activeOrgId && <Check className="ml-auto" />}

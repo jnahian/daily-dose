@@ -142,22 +142,25 @@ export default function AdminApprovals() {
       <DataTable
         key={activeOrgId}
         columns={[
-          { key: 'name', label: 'Team' },
+          { key: 'name', label: 'Team', sort: 'text' },
           {
             key: 'proposedBy',
             label: 'Proposed By',
+            sort: 'text',
             // `proposedBy` is an object — searching the raw key would stringify
             // it to "[object Object]".
             value: (t) => proposerLabel(t),
             render: (t) => proposerLabel(t),
           },
-          { key: 'slackChannelId', label: 'Channel ID' },
-          { key: 'standupTime', label: 'Standup' },
-          { key: 'postingTime', label: 'Posting' },
-          { key: 'timezone', label: 'Timezone' },
+          { key: 'slackChannelId', label: 'Channel ID', sort: 'text' },
+          { key: 'standupTime', label: 'Standup', sort: 'text' },
+          { key: 'postingTime', label: 'Posting', sort: 'text' },
+          { key: 'timezone', label: 'Timezone', sort: 'text' },
           {
             key: 'createdAt',
             label: 'Requested',
+            sort: 'date',
+            sortValue: (t) => t.createdAt,
             value: (t) => formatDateTime(t.createdAt),
             render: (t) => formatDateTime(t.createdAt),
           },
@@ -197,6 +200,7 @@ export default function AdminApprovals() {
           },
         ]}
         rows={teams}
+        defaultSort={{ key: 'createdAt', direction: 'asc' }}
         emptyMessage={
           loading ? 'Loading…' : 'No teams are waiting for approval.'
         }
