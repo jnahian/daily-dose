@@ -19,7 +19,7 @@ function FilterBar({ className, ...props }: React.ComponentProps<"div">) {
       data-slot="filter-bar"
       role="search"
       className={cn(
-        "flex h-9 w-full items-center gap-1 rounded-full bg-card p-1 shadow-(--elevation-card)",
+        "flex min-h-9 w-full items-center gap-1 rounded-[1.125rem] bg-card p-1 shadow-(--elevation-card)",
         className
       )}
       {...props}
@@ -66,15 +66,22 @@ function FilterBarSearch({
   value,
   onValueChange,
   placeholder = "Search and filter",
+  hideClear = false,
+  children,
   ...props
-}: Omit<React.ComponentProps<"input">, "value" | "onChange"> & {
+}: Omit<React.ComponentProps<"input">, "value" | "onChange" | "children"> & {
   value: string
   onValueChange: (value: string) => void
+  /** Leave the clear button out, for a bar that has its own clear-all. */
+  hideClear?: boolean
+  /** Applied filters, shown as chips between the icon and the text. */
+  children?: React.ReactNode
 }) {
   const ref = React.useRef<HTMLInputElement>(null)
   return (
-    <div className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-full px-1.5">
+    <div className="flex min-h-7 min-w-0 flex-1 flex-wrap items-center gap-1.5 rounded-full px-1.5">
       <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
+      {children}
       <input
         ref={ref}
         data-slot="filter-bar-search"
@@ -90,12 +97,12 @@ function FilterBarSearch({
           }
         }}
         className={cn(
-          "min-w-0 flex-1 bg-transparent text-[1rem] outline-none placeholder:text-placeholder md:text-sm",
+          "h-7 min-w-24 flex-1 bg-transparent text-[1rem] outline-none placeholder:text-placeholder md:text-sm",
           className
         )}
         {...props}
       />
-      {value && (
+      {value && !hideClear && (
         <button
           type="button"
           aria-label="Clear search"

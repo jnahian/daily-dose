@@ -1,23 +1,19 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import dayjs from 'dayjs';
 import {
   ArrowDown,
   ArrowUp,
-  ChevronDown,
+  Check,
   ChevronLeft,
   ChevronRight,
   ChevronsUpDown,
+  CircleX,
+  Search,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { FilterBar, FilterBarSearch, FilterChip } from '@/components/ui/filter-bar';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -290,82 +286,152 @@ export function DataTable<T extends { id: string }>({
 
   const narrowed = words.length > 0 || applied.length > 0;
   const showToolbar = searchable || filters.length > 0 || Boolean(toolbar);
-  const appliedText = [
-    ...(words.length > 0 ? [`search “${query.trim()}”`] : []),
-    ...applied.map(({ filter, option }) => `${filter.label}: ${option.label}`),
-  ].join(', ');
+  // The suggestion list under the search box: first the filters that can still
+  // be added (narrowed by what is typed), then the chosen filter's options.
+  const [menu, setMenu] = useState<{ key: string | null; active: number; left: number } | null>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listId = useId();
 
-  const clearAllButton = (
-    <Button variant="ghost" size="sm" onClick={clearAll}>
-      Clear all
-    </Button>
-  );
+  const openMenu = (key: string | null) =>
+    setMenu({ key, active: key ? 0 : -1, left: inputRef.current?.offsetLeft ?? 0 });
+
+  // Functional update: a filter chip opens its own options and then focuses
+  // the box in the same tick, and that focus must not replace them.
+  const openMenuIfClosed = () =>
+    setMenu(m => m ?? { key: null, active: -1, left: inputRef.current?.offsetLeft ?? 0 });
+
+  const menuFilter = menu?.key ? filters.find(f => f.key === menu.key) : undefined;
+  const menuApplied = menuFilter && applied.find(a => a.filter.key === menuFilter.key)?.option;
+  const typed = query.trim().toLowerCase();
+  const menuItems: { id: string; label: string; selected?: boolean; pick: () => void }[] = menuFilter
+    ? [
+        ...menuFilter.options.map(option => ({
+          id: option.value,
+          label: option.label,
+          selected: option.value === menuApplied?.value,
+          pick: () => { setFilter(menuFilter.key, option.value); setMenu(null); },
+        })),
+        ...(menuApplied
+          ? [{ id: '\u0000clear', label: 'Clear filter', pick: () => { setFilter(menuFilter.key, null); setMenu(null); } }]
+          : []),
+      ]
+    : filters
+        .filter(f => !applied.some(a => a.filter.key === f.key))
+        .filter(f => !typed || f.label.toLowerCase().includes(typed))
+        .map(f => ({
+          id: f.key,
+          label: f.label,
+          // The typed text was used to find the filter, not to search rows.
+          pick: () => { if (typed) changeQuery(''); openMenu(f.key); },
+        }));
+  const menuOpen = menu !== null && menuItems.length > 0;
+
+  const onSearchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!menuOpen) { openMenu(null); return; }
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      setMenu({ ...menu, active: (menu.active + step + menuItems.length) % menuItems.length });
+    } else if (e.key === 'Enter' && menuOpen && menuItems[menu.active]) {
+      e.preventDefault();
+      menuItems[menu.active].pick();
+    } else if (e.key === 'Escape') {
+      if (menuOpen) setMenu(null);
+      else if (query) changeQuery('');
+    } else if (e.key === 'Backspace' && !query && applied.length > 0) {
+      setFilter(applied[applied.length - 1].filter.key, null);
+    }
+  };
 
   return (
     <Card className="gap-0 py-0">
       {showToolbar && (
         <div className="flex flex-col gap-2 px-3 pt-3">
-          {searchable && (
-            <FilterBar>
-              <FilterBarSearch
-                value={query}
-                onValueChange={changeQuery}
-                placeholder={searchPlaceholder}
-                aria-label="Search table"
-              />
-              {narrowed && (
-                <span className="px-1.5 text-xs text-muted-foreground whitespace-nowrap tabular-nums">
-                  {matched.length} of {rows.length}
-                </span>
-              )}
-              {narrowed && clearAllButton}
-            </FilterBar>
-          )}
-          {(filters.length > 0 || Boolean(toolbar) || (!searchable && narrowed)) && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {filters.map(filter => {
-                const selected = applied.find(a => a.filter.key === filter.key)?.option;
-                return (
-                  <DropdownMenu key={filter.key}>
-                    <DropdownMenuTrigger asChild>
-                      <FilterChip
-                        active={Boolean(selected)}
-                        aria-label={`Filter by ${filter.label}${selected ? `, ${selected.label} selected` : ''}`}
-                        onRemove={selected ? () => setFilter(filter.key, null) : undefined}
-                        removeLabel={`Remove filter ${filter.label}: ${selected?.label}`}
-                      >
-                        {selected ? `${filter.label}: ${selected.label}` : filter.label}
-                        <ChevronDown className="size-3" aria-hidden="true" />
-                      </FilterChip>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent className="w-auto min-w-40">
-                      <DropdownMenuRadioGroup
-                        value={selected?.value ?? ''}
-                        onValueChange={value =>
-                          setFilter(filter.key, value === selected?.value ? null : value)
-                        }
-                      >
-                        {filter.options.map(option => (
-                          <DropdownMenuRadioItem key={option.value} value={option.value}>
-                            {option.label}
-                          </DropdownMenuRadioItem>
-                        ))}
-                      </DropdownMenuRadioGroup>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                );
-              })}
-              {toolbar}
-              {!searchable && narrowed && (
-                <>
-                  <span className="text-xs text-muted-foreground whitespace-nowrap tabular-nums">
+          {(searchable || filters.length > 0) && (
+            <div
+              ref={barRef}
+              className="relative"
+              onBlur={e => { if (!barRef.current?.contains(e.relatedTarget)) setMenu(null); }}
+            >
+              <FilterBar>
+                <FilterBarSearch
+                  ref={inputRef}
+                  value={query}
+                  onValueChange={value => { changeQuery(value); openMenu(null); }}
+                  placeholder={searchPlaceholder}
+                  aria-label="Search table"
+                  hideClear
+                  role="combobox"
+                  aria-expanded={menuOpen}
+                  aria-controls={listId}
+                  aria-autocomplete="list"
+                  aria-activedescendant={menuOpen && menu.active >= 0 ? `${listId}-${menu.active}` : undefined}
+                  onFocus={openMenuIfClosed}
+                  onClick={openMenuIfClosed}
+                  onKeyDown={onSearchKeyDown}
+                >
+                  {applied.map(({ filter, option }) => (
+                    <FilterChip
+                      key={filter.key}
+                      aria-label={`${filter.label} is ${option.label}. Change filter`}
+                      className="font-normal"
+                      onClick={() => { openMenu(filter.key); inputRef.current?.focus(); }}
+                    >
+                      {filter.label} is
+                      <span className="-mr-1 rounded-sm bg-info-surface px-1 font-medium text-info-foreground">
+                        {option.label}
+                      </span>
+                    </FilterChip>
+                  ))}
+                </FilterBarSearch>
+                {narrowed && (
+                  <span className="px-1.5 text-xs text-muted-foreground whitespace-nowrap tabular-nums">
                     {matched.length} of {rows.length}
                   </span>
-                  {clearAllButton}
-                </>
+                )}
+                {narrowed && (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Clear search and filters"
+                    title="Clear search and filters"
+                    onClick={() => { clearAll(); setMenu(null); }}
+                  >
+                    <CircleX />
+                  </Button>
+                )}
+              </FilterBar>
+              {menuOpen && (
+                <div
+                  id={listId}
+                  role="listbox"
+                  aria-label={menuFilter ? menuFilter.label : 'Add a filter'}
+                  style={{ left: menu.left }}
+                  className="squircle absolute top-full z-30 mt-1 max-h-72 w-64 max-w-[calc(100%-1rem)] overflow-y-auto rounded-(--radius-popover) bg-popover p-1 text-sm text-popover-foreground shadow-(--elevation-popover)"
+                >
+                  {menuItems.map((item, i) => (
+                    <div
+                      key={item.id}
+                      id={`${listId}-${i}`}
+                      role="option"
+                      aria-selected={i === menu.active}
+                      // Keep focus in the search box: a blur would close the list
+                      // before the click lands.
+                      onMouseDown={e => e.preventDefault()}
+                      onMouseEnter={() => setMenu({ ...menu, active: i })}
+                      onClick={item.pick}
+                      className="flex cursor-default items-center gap-2 rounded-lg px-2 py-1.5 aria-selected:bg-accent"
+                    >
+                      <span className="flex-1 truncate">{item.label}</span>
+                      {item.selected && <Check className="size-4 text-muted-foreground" aria-label="Selected" />}
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
           )}
+          {toolbar && <div className="flex flex-wrap items-center gap-1.5">{toolbar}</div>}
         </div>
       )}
 
@@ -401,12 +467,16 @@ export function DataTable<T extends { id: string }>({
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={columns.length} className="py-8 text-center text-muted-foreground whitespace-normal">
                   {rows.length > 0 && narrowed ? (
-                    <div className="flex flex-col items-center gap-2">
-                      <span>No rows match {appliedText}</span>
-                      <Button variant="outline" size="sm" onClick={clearAll}>
-                        Clear filters
-                      </Button>
-                    </div>
+                    <Empty>
+                      <EmptyHeader>
+                        <EmptyMedia><Search className="size-10 text-muted-foreground" /></EmptyMedia>
+                        <EmptyTitle>No results found</EmptyTitle>
+                        <EmptyDescription>Try changing the filters or search terms for this view</EmptyDescription>
+                      </EmptyHeader>
+                      <EmptyContent>
+                        <Button onClick={() => { clearAll(); setMenu(null); }}>Clear search and filters</Button>
+                      </EmptyContent>
+                    </Empty>
                   ) : emptyMessage}
                 </TableCell>
               </TableRow>
