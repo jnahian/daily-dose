@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Plus, Pencil, Trash2, Upload, CalendarDays } from 'lucide-react';
 import { DataTable, type TableFilter } from '../../components/admin/DataTable';
 import { AdminModal } from '../../components/admin/AdminModal';
+import { DatePicker } from '../../components/admin/DatePicker';
 import { ImportHolidaysModal } from '../../components/admin/ImportHolidaysModal';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
@@ -208,11 +209,19 @@ export default function AdminHolidays() {
           ].map(({ key, label, type }) => (
             <Field key={key}>
               <FieldLabel>{label}</FieldLabel>
-              <Input
-                type={type}
-                value={form[key as keyof typeof form]}
-                onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
-              />
+              {type === 'date' ? (
+                <DatePicker
+                  label={label}
+                  value={form.date}
+                  onChange={date => setForm(f => ({ ...f, date }))}
+                />
+              ) : (
+                <Input
+                  type={type}
+                  value={form[key as keyof typeof form]}
+                  onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
+                />
+              )}
             </Field>
           ))}
           <div className="flex justify-end gap-2 pt-2">
@@ -230,11 +239,19 @@ export default function AdminHolidays() {
           ].map(({ key, label, type }) => (
             <Field key={key}>
               <FieldLabel>{label}</FieldLabel>
-              <Input
-                type={type}
-                value={form[key as keyof typeof form]}
-                onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
-              />
+              {type === 'date' ? (
+                <DatePicker
+                  label={label}
+                  value={form.date}
+                  onChange={date => setForm(f => ({ ...f, date }))}
+                />
+              ) : (
+                <Input
+                  type={type}
+                  value={form[key as keyof typeof form]}
+                  onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
+                />
+              )}
             </Field>
           ))}
           <div className="flex justify-end gap-2 pt-2">

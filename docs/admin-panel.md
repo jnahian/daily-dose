@@ -846,6 +846,7 @@ the panel filters these out of its lists.
   (Organizations only for super admins), and a footer menu holding the org
   switcher (with role badges), the signed-in user (Slack picture, name, email),
   the light / system / dark theme choice and Log out.
+- **`DatePicker`**: a single-day field (`value`/`onChange` as `YYYY-MM-DD`, `label`): a button that opens a calendar. Used by the Holidays dialogs. Date ranges use `ui/date-range-picker`.
 - **`DataTable`** — generic table; `columns`
   (`{ key, label, render?, value?, searchable? }`), `rows` (each needs `id`),
   optional `onRowClick`, `emptyMessage`, `searchPlaceholder`, `rowClassName`.
