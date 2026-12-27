@@ -4,6 +4,12 @@ jest.mock("../../web/src/data/changelog.json", () => mockChangelog);
 
 jest.mock("../../src/config/prisma", () => ({
   organization: { findMany: jest.fn(), update: jest.fn() },
+  user: {
+    findMany: jest.fn(),
+    count: jest.fn(),
+    updateMany: jest.fn(),
+    update: jest.fn(),
+  },
 }));
 jest.mock("../../src/utils/logger", () => ({
   info: jest.fn(),
@@ -20,6 +26,11 @@ function makeClient() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  // No users by default, so the org-channel cases stay about org channels.
+  prisma.user.findMany.mockResolvedValue([]);
+  prisma.user.count.mockResolvedValue(0);
+  prisma.user.updateMany.mockResolvedValue({ count: 0 });
+  prisma.user.update.mockResolvedValue({});
   // Make the 1.2s inter-post sleep instant.
   jest.spyOn(global, "setTimeout").mockImplementation((fn) => {
     fn();
@@ -169,5 +180,81 @@ describe("broadcastOnDeploy", () => {
     mockChangelog.versions = [];
     await service.broadcastOnDeploy(client, { mode: "live" });
     expect(prisma.organization.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("broadcastOnDeploy: user DMs", () => {
+  beforeEach(() => prisma.organization.findMany.mockResolvedValue([]));
+
+  it("DMs users on an older version, then marks each one", async () => {
+    const client = makeClient();
+    prisma.user.findMany.mockResolvedValue([
+      { id: "u1", slackUserId: "U1" },
+      { id: "u2", slackUserId: "U2" },
+    ]);
+    await service.broadcastOnDeploy(client, { mode: "live" });
+
+    expect(prisma.user.findMany.mock.calls[0][0].where).toEqual({
+      deletedAt: null,
+      lastReleaseNoteVersion: { not: null },
+      NOT: { lastReleaseNoteVersion: "1.16.0" },
+    });
+    const posts = client.chat.postMessage.mock.calls.map((c) => c[0]);
+    expect(posts.map((p) => p.channel)).toEqual(["U1", "U2"]);
+    expect(posts[0].blocks.length).toBeGreaterThan(0);
+    expect(prisma.user.update).toHaveBeenCalledTimes(2);
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      data: { lastReleaseNoteVersion: "1.16.0" },
+    });
+  });
+
+  it("seeds never-seen users silently (marker set, no DM)", async () => {
+    const client = makeClient();
+    prisma.user.updateMany.mockResolvedValue({ count: 3 });
+    await service.broadcastOnDeploy(client, { mode: "live" });
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { deletedAt: null, lastReleaseNoteVersion: null },
+      data: { lastReleaseNoteVersion: "1.16.0" },
+    });
+    expect(client.chat.postMessage).not.toHaveBeenCalled();
+  });
+
+  it("marks a user Slack refuses, so the DM is not retried every boot", async () => {
+    const client = makeClient();
+    client.chat.postMessage.mockRejectedValue({
+      data: { error: "account_inactive" },
+    });
+    prisma.user.findMany.mockResolvedValue([{ id: "u1", slackUserId: "U1" }]);
+    await service.broadcastOnDeploy(client, { mode: "live" });
+    expect(prisma.user.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the marker on a transport error and carries on with the next user", async () => {
+    const client = makeClient();
+    client.chat.postMessage
+      .mockRejectedValueOnce(new Error("ETIMEDOUT"))
+      .mockResolvedValueOnce({ ok: true });
+    prisma.user.findMany.mockResolvedValue([
+      { id: "u1", slackUserId: "U1" },
+      { id: "u2", slackUserId: "U2" },
+    ]);
+    await service.broadcastOnDeploy(client, { mode: "live" });
+    expect(prisma.user.update).toHaveBeenCalledTimes(1);
+    expect(prisma.user.update.mock.calls[0][0].where).toEqual({ id: "u2" });
+  });
+
+  it("mode=dry DMs nothing and writes nothing", async () => {
+    const client = makeClient();
+    prisma.user.findMany.mockResolvedValue([{ id: "u1", slackUserId: "U1" }]);
+    await service.broadcastOnDeploy(client, { mode: "dry" });
+    expect(client.chat.postMessage).not.toHaveBeenCalled();
+    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("mode=off never queries users", async () => {
+    await service.broadcastOnDeploy(makeClient(), { mode: "off" });
+    expect(prisma.user.findMany).not.toHaveBeenCalled();
   });
 });
