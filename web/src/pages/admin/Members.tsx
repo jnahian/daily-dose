@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { Plus, Pencil, Trash2, Users } from 'lucide-react';
+import { History, Plus, Pencil, Trash2, Users } from 'lucide-react';
 import { DataTable } from '../../components/admin/DataTable';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { AdminModal } from '../../components/admin/AdminModal';
+import { StandupHistory } from '../../components/admin/StandupHistory';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -35,6 +36,7 @@ type ModalState =
   | { type: 'role'; member: Member }
   | { type: 'delete'; member: Member }
   | { type: 'manageTeams'; member: Member }
+  | { type: 'history'; member: Member }
   | null;
 
 const ROLES = ['MEMBER', 'ADMIN', 'OWNER'] as const;
@@ -242,6 +244,14 @@ export default function AdminMembers() {
                 <Button
                   variant="ghost"
                   size="icon-sm"
+                  onClick={(e) => { e.stopPropagation(); setModal({ type: 'history', member: m }); }}
+                  title="Standup history"
+                >
+                  <History />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
                   onClick={(e) => { e.stopPropagation(); openManageTeams(m); }}
                   title="Manage teams"
                 >
@@ -361,6 +371,17 @@ export default function AdminMembers() {
             </Button>
           </div>
         </div>
+      </AdminModal>
+
+      {/* Standup History Modal */}
+      <AdminModal
+        isOpen={modal?.type === 'history'}
+        onClose={() => setModal(null)}
+        title={`Standup history: ${modal?.type === 'history' ? modal.member.name : ''}`}
+      >
+        {modal?.type === 'history' && (
+          <StandupHistory url={`/api/admin/members/${modal.member.id}/standups`} listClassName="max-h-96 overflow-y-auto pr-1" />
+        )}
       </AdminModal>
 
       {/* Manage Teams Modal */}

@@ -17,6 +17,8 @@ interface AdminOrg {
 interface AdminAuthState {
   user: AdminUser | null;
   isSuperAdmin: boolean;
+  /** Super admin, or OWNER/ADMIN of at least one org. False for a plain member. */
+  isAdmin: boolean;
   organizations: AdminOrg[];
   activeOrgId: string | null;
   isLoading: boolean;
@@ -51,7 +53,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AdminAuthContext.Provider value={{ user, isSuperAdmin, organizations, activeOrgId, isLoading, setActiveOrgId }}>
+    <AdminAuthContext.Provider value={{ user, isSuperAdmin, isAdmin: isSuperAdmin || organizations.length > 0, organizations, activeOrgId, isLoading, setActiveOrgId }}>
       {children}
     </AdminAuthContext.Provider>
   );

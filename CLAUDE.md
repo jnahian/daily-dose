@@ -212,12 +212,12 @@ Multi-tenant design with Organizations → Teams → Users hierarchy:
 
 ### Admin Panel
 
-An operator/super-admin web UI at `/admin/*`, served by the same React SPA but routed separately: `App.tsx` branches on `location.pathname.startsWith('/admin')` and renders a dedicated admin `Routes` tree under `AdminLayout` (no public `Navbar`/`ThemeProvider` wrapper). Full feature/API reference: `docs/admin-panel.md`.
+A web UI at `/admin/*` for operators (org admins, super admins) and, read-only for their own data, every member, served by the same React SPA but routed separately: `App.tsx` branches on `location.pathname.startsWith('/admin')` and renders a dedicated admin `Routes` tree under `AdminLayout` (no public `Navbar`/`ThemeProvider` wrapper). Full feature/API reference: `docs/admin-panel.md`.
 
 - **Backend**: `src/routes/admin.js`, mounted at `/api/admin` in `src/app.js`.
-- **Auth**: Slack OAuth (`/auth/slack` → `/auth/callback`) with httpOnly cookie sessions stored in the `sessions` Prisma table; `requireAuth` middleware validates the `admin_session` cookie. Auth hook on the frontend is `web/src/hooks/useAdminAuth.ts`.
-- **Access tiers**: `requireSuperAdmin` (backed by the `super_admins` table) gates **only** platform-wide routes that cross or create org boundaries (organizations CRUD, cross-org stats). Every org-scoped route uses `verifyOrgAccess`, which allows super admins **or** org `OWNER`/`ADMIN` members — org admins are expected to have full control of their own org's data. Grant super-admin access via `npm run super-admin:add`.
-- **Pages/resources**: Login, Dashboard, Organizations, Teams, Approvals, Members, Standups, Holidays, Scheduler, Activity, MCP Usage, Tokens (`web/src/pages/admin/`); shared components in `web/src/components/admin/` (`AdminLayout`, `AdminSidebar`, `DataTable`, `AdminModal`, `StatCard`, `StatusBadge`, `ImportHolidaysModal`).
+- **Auth**: Slack OAuth (`/auth/slack` → `/auth/callback`), open to any registered user, with httpOnly cookie sessions stored in the `sessions` Prisma table; `requireAuth` middleware validates the `admin_session` cookie. Auth hook on the frontend is `web/src/hooks/useAdminAuth.ts`.
+- **Access tiers**: `requireSuperAdmin` (backed by the `super_admins` table) gates **only** platform-wide routes that cross or create org boundaries (organizations CRUD, cross-org stats). Every org-scoped route uses `verifyOrgAccess`, which allows super admins **or** org `OWNER`/`ADMIN` members — org admins are expected to have full control of their own org's data. A plain member (neither tier) can sign in but only reaches the self-service routes (`/my/*`, `/tokens`, `/connections`), which read `req.adminUser` and nothing else; on the frontend `AdminOnly` redirects them from the admin pages to `/admin/my`. Grant super-admin access via `npm run super-admin:add`.
+- **Pages/resources**: Login, Dashboard, Organizations, Teams, Approvals, Members, Standups, Holidays, Scheduler, Activity, MCP Usage, My Overview, Tokens (`web/src/pages/admin/`); shared components in `web/src/components/admin/` (`AdminLayout`, `AdminSidebar`, `DataTable`, `AdminModal`, `StatCard`, `StatusBadge`, `StandupHistory`, `ImportHolidaysModal`).
 
 ### Environment Configuration
 

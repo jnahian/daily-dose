@@ -9,6 +9,8 @@ const slackClient = new WebClient(
   process.env.BOT_TOKEN || process.env.SLACK_BOT_TOKEN
 );
 const crypto = require("crypto");
+const dayjs = require("dayjs");
+dayjs.extend(require("dayjs/plugin/utc"));
 const schedulerService = require("../services/schedulerService");
 const teamService = require("../services/teamService");
 const adminStatsService = require("../services/adminStatsService");
@@ -250,24 +252,8 @@ router.get("/auth/callback", async (req, res) => {
       );
     }
 
-    const isSuperAdmin = !!(await prisma.super_admins.findFirst({
-      where: { user_id: user.id, revoked_at: null },
-    }));
-
-    const isOrgAdmin = !!(await prisma.organizationMember.findFirst({
-      where: {
-        userId: user.id,
-        role: { in: ["OWNER", "ADMIN"] },
-        isActive: true,
-      },
-    }));
-
-    if (!isSuperAdmin && !isOrgAdmin) {
-      return res.redirect(
-        `${process.env.APP_URL || ""}/admin/login?error=not_authorized`
-      );
-    }
-
+    // Any registered user may sign in: a plain member gets the self-service
+    // pages (/my/*, /tokens), and every other route checks its own access.
     await createSession(user, req, res, {
       cookieName: "admin_session",
       ttlMs: ADMIN_SESSION_TTL_MS,
@@ -1167,6 +1153,64 @@ router.delete("/members/:id", requireAuth, async (req, res) => {
   }
 });
 
+// One person's standup responses, newest first. `where` says whose, and in
+// which teams. With no startDate the window opens 30 days back; with no
+// endDate it has no upper bound, since a standupDate is the team's calendar
+// day and can be ahead of the UTC clock.
+async function findStandupHistory(where, { startDate, endDate }) {
+  const responses = await prisma.standupResponse.findMany({
+    where: {
+      ...where,
+      deletedAt: null,
+      standupDate: {
+        gte: startDate
+          ? dayjs.utc(startDate).toDate()
+          : dayjs.utc().subtract(30, "day").startOf("day").toDate(),
+        ...(endDate ? { lte: dayjs.utc(endDate).toDate() } : {}),
+      },
+    },
+    include: { team: { select: { id: true, name: true } } },
+    orderBy: [{ standupDate: "desc" }, { submittedAt: "desc" }],
+  });
+  return responses.map((r) => ({
+    id: r.id,
+    teamId: r.team.id,
+    teamName: r.team.name,
+    standupDate: r.standupDate,
+    yesterdayTasks: r.yesterdayTasks,
+    todayTasks: r.todayTasks,
+    blockers: r.blockers,
+    hasBlockers: r.hasBlockers,
+    isLate: r.isLate,
+    submittedAt: r.submittedAt,
+  }));
+}
+
+// GET /api/admin/members/:id/standups?startDate=&endDate= — one member's
+// standup history in their org (:id is the OrganizationMember id)
+router.get("/members/:id/standups", requireAuth, async (req, res) => {
+  try {
+    const member = await prisma.organizationMember.findUnique({
+      where: { id: req.params.id },
+    });
+    if (!member) return res.status(404).json({ error: "Not found" });
+    const allowed = await verifyOrgAccess(req, res, member.organizationId);
+    if (!allowed) return;
+    res.json(
+      await findStandupHistory(
+        {
+          userId: member.userId,
+          team: { organizationId: member.organizationId },
+        },
+        req.query
+      )
+    );
+  } catch (err) {
+    console.error("GET /members/:id/standups error:", err.message);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 // POST /api/admin/team-members — add user to a team
 router.post("/team-members", requireAuth, async (req, res) => {
   try {
@@ -1793,6 +1837,76 @@ router.get("/mcp-usage", requireAuth, async (req, res) => {
     );
   } catch (err) {
     console.error("GET /mcp-usage error:", err.message);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ── My teams, standups and leaves (self-service) ───────────────────────
+// Read-only and scoped to the logged-in user (req.adminUser), across every
+// org they belong to: no org or super-admin gate, just a session.
+
+// GET /api/admin/my/teams — the caller's active team memberships
+router.get("/my/teams", requireAuth, async (req, res) => {
+  try {
+    const memberships = await prisma.teamMember.findMany({
+      where: {
+        userId: req.adminUser.id,
+        isActive: true,
+        deletedAt: null,
+        team: { deletedAt: null, isActive: true, status: "ACTIVE" },
+      },
+      include: {
+        team: { include: { organization: { select: { name: true } } } },
+      },
+      orderBy: { joinedAt: "asc" },
+    });
+    res.json(
+      memberships.map((m) => ({
+        id: m.id,
+        teamId: m.team.id,
+        name: m.team.name,
+        organization: m.team.organization.name,
+        role: m.role,
+        standupTime: m.team.standupTime,
+        postingTime: m.team.postingTime,
+        timezone: m.team.timezone,
+        receiveNotifications: m.receiveNotifications,
+        joinedAt: m.joinedAt,
+      }))
+    );
+  } catch (err) {
+    console.error("GET /my/teams error:", err.message);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// GET /api/admin/my/standups?startDate=&endDate= — the caller's own history
+router.get("/my/standups", requireAuth, async (req, res) => {
+  try {
+    res.json(await findStandupHistory({ userId: req.adminUser.id }, req.query));
+  } catch (err) {
+    console.error("GET /my/standups error:", err.message);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// GET /api/admin/my/leaves — the caller's leaves, newest first
+router.get("/my/leaves", requireAuth, async (req, res) => {
+  try {
+    const leaves = await prisma.leave.findMany({
+      where: { userId: req.adminUser.id, deletedAt: null },
+      orderBy: { startDate: "desc" },
+    });
+    res.json(
+      leaves.map((l) => ({
+        id: l.id,
+        startDate: l.startDate,
+        endDate: l.endDate,
+        reason: l.reason,
+      }))
+    );
+  } catch (err) {
+    console.error("GET /my/leaves error:", err.message);
     res.status(500).json({ error: "Internal server error" });
   }
 });
