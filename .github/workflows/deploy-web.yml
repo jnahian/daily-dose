@@ -1,0 +1,99 @@
+name: Deploy Web
+
+# Web-only release: deploys the React app (public site and admin panel UI)
+# when a web-v*.*.* tag is pushed, without restarting the bot. It only replaces
+# the static files in web/dist on the VPS: the bot's code, dependencies and
+# database are left on the released v*.*.* tag. The backend, including the
+# admin API in src/routes/admin.js, ships with a version tag
+# (deploy-version.yml), which also rebuilds the web app.
+
+on:
+  push:
+    tags:
+      - "web-v*.*.*"
+  workflow_dispatch:
+
+# One web deploy at a time.
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and Deploy Web
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+
+    steps:
+      - name: Validate tag format
+        if: github.ref_type == 'tag'
+        run: |
+          if [[ ! "${{ github.ref_name }}" =~ ^web-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "❌ Invalid tag: ${{ github.ref_name }} (expected web-v*.*.*, e.g. web-v1.2.3)"
+            exit 1
+          fi
+
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Build
+        working-directory: web
+        run: npm run build
+
+      - name: Upload build to VPS
+        uses: appleboy/scp-action@v1.0.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USERNAME }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT }}
+          source: "web/dist/*"
+          target: /var/www/html/daily-dose/web/dist.new
+          strip_components: 2
+          rm: true
+
+      - name: Swap in the new build
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USERNAME }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT }}
+          script: |
+            set -e
+            cd /var/www/html/daily-dose/web
+
+            # Refuse to swap in an upload that did not arrive whole.
+            test -f dist.new/index.html
+
+            # Express serves web/dist straight from disk, so swapping the
+            # folder is the whole deploy: no restart.
+            rm -rf dist.old
+            if [ -d dist ]; then mv dist dist.old; fi
+            mv dist.new dist
+            rm -rf dist.old
+
+            echo "✅ Web build ${{ github.ref_name }} (${{ github.sha }}) is live"
+
+      - name: Check the site responds
+        run: |
+          for path in / /admin; do
+            response=$(curl -s -o /dev/null -w "%{http_code}" "http://${{ secrets.VPS_HOST }}:${{ secrets.APP_PORT }}$path" || echo "000")
+            if [ "$response" != "200" ]; then
+              echo "❌ $path returned $response"
+              exit 1
+            fi
+            echo "✅ $path returned 200"
+          done

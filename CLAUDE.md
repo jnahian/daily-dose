@@ -94,6 +94,30 @@ High-leverage footguns specific to this repo. Read before editing:
 - `npm run version:check` - Check version and git status
 - `npm run release` - Tag and push release
 
+### Web-Only Release (`web-v*.*.*`)
+
+Deploys only the React app (public site and admin panel UI) via `.github/workflows/deploy-web.yml`. The bot is not restarted, no migration runs, and nobody is notified. Full reference: `DEPLOYMENT.md` → "Web-only release".
+
+**Use it when** every change to ship is under `web/` and works against the backend that is already live.
+
+**Don't use it when** the change needs anything outside `web/`: a new or changed endpoint (including the admin API in `src/routes/admin.js`), a migration, a slash command, or a Slack manifest change. Cut a full release (`/release`) instead; it rebuilds the web app too, so it never needs a web tag as well.
+
+**Steps:**
+
+1. Be on `main`, clean and in sync with origin, with the change already merged
+2. Confirm nothing outside `web/` is waiting on a release for this change: `git diff --stat $(git describe --tags --abbrev=0 --match 'v*')..HEAD -- . ':!web'` lists what the live bot does not have yet
+3. Pick the next web version. Web tags have their own numbering, independent of the bot's: `git tag -l 'web-v*' --sort=-v:refname | head -1` shows the last one (start at `web-v1.0.0`). Patch for fixes and copy, minor for new pages or features
+4. Tag and push: `git tag web-vX.Y.Z && git push origin web-vX.Y.Z`. The tag must match `web-vX.Y.Z` exactly or the workflow rejects it
+5. Watch it: `gh run watch $(gh run list --workflow deploy-web.yml --limit 1 --json databaseId -q '.[0].databaseId') --exit-status`. It builds on the runner, swaps `web/dist` on the VPS and checks `/` and `/admin` return 200
+
+**Rules:**
+
+- Pushing the tag deploys to production, so confirm with the user first, as with a full release
+- No version bump, no `package.json` edit and no GitHub release are needed: the tag alone triggers the deploy
+- `CHANGELOG.md` still gets an entry for the change; leave it under `[Unreleased]`, it is folded into the next full release's section
+- A `web/src/data/changelog.json` entry shipped by a web tag only shows on the public changelog page. The Slack announcement for it goes out at the next full release, when the bot restarts on that version
+- If the run fails before the swap step, production is untouched: fix and push the next patch tag. Don't move a web tag that has already been pushed
+
 ### Changelog Management
 
 **Two separate changelog files serve different purposes:**
@@ -357,6 +381,7 @@ Jest is the test runner. Tests live in `test/`; run them with `npm test` (also `
 
 ### Deployment & Infrastructure
 
+- **Two deploy paths**: a `v*.*.*` tag deploys everything (bot, migrations, Slack manifest, web build) via `deploy-version.yml`; a `web-v*.*.*` tag deploys only the web app (public site and admin panel UI) via `deploy-web.yml`, with no bot restart. The admin API is backend, so a frontend change that needs a new or changed API must go out with a full release, not a web tag.
 - **`DEPLOYMENT.md`** is authoritative for production setup (Hetzner VPS, Nginx, GitHub Actions, Supabase, Slack app config). Read it before changing infra-touching code.
 - **`docker-compose.yml`** — local containerized stack.
 - **`ecosystem.config.js`** — PM2 process config used in production.
