@@ -1,9 +1,25 @@
 {
   "versions": [
     {
+      "version": "1.18.5",
+      "date": "2026-12-27",
+      "isLatest": true,
+      "changes": [
+        {
+          "type": "fixed",
+          "title": "MCP clients stay connected",
+          "items": [
+            "Your MCP client (Claude Code, Codex and others) no longer asks you to sign in with Slack again every few days. A connection now stays signed in until you revoke it or leave it unused for 90 days.",
+            "Running several sessions of the same client at once no longer knocks the others offline.",
+            "If you were signed out before this update, sign in once more and it will stick."
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.18.4",
       "date": "2026-09-02",
-      "isLatest": true,
+      "isLatest": false,
       "changes": [
         {
           "type": "changed",

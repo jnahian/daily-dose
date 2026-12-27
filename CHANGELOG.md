@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.18.5] - 2026-12-27
+
 ### Fixed
 
 - MCP OAuth connections no longer get signed out by a lost or duplicated token refresh. `oauthTokenService.rotateRefresh()` replaced the refresh token in place on every refresh (hourly, since access tokens last 1 hour), so if the response never reached the client, or two sessions refreshed at once, the client was left holding a dead refresh token and got `invalid_grant` on its next attempt. Production data for one Claude Code user showed 16 sign-ins since July, 15 of them ending on a refresh whose new access token was never used. The function is now `refreshAccessToken()`: it issues a new access token and slides the 90-day refresh expiry but keeps the same refresh token, which stays valid until revoked or idle for 90 days. Trade-off: refresh tokens are no longer single-use (they remain hashed at rest and revocable from `/mcp-tokens`). _User-facing: belongs in `web/src/data/changelog.json` at release time._
@@ -848,7 +850,8 @@ which 1.18.3 reversed.
    - Push to remote
    - Trigger automated deployment
 
-[Unreleased]: https://github.com/jnahian/daily-dose/compare/v1.18.4...HEAD
+[Unreleased]: https://github.com/jnahian/daily-dose/compare/v1.18.5...HEAD
+[1.18.5]: https://github.com/jnahian/daily-dose/compare/v1.18.4...v1.18.5
 [1.18.4]: https://github.com/jnahian/daily-dose/compare/v1.18.3...v1.18.4
 [1.18.3]: https://github.com/jnahian/daily-dose/compare/v1.18.2...v1.18.3
 [1.18.2]: https://github.com/jnahian/daily-dose/compare/v1.18.1...v1.18.2
