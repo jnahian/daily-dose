@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Clock } from 'lucide-react';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -36,7 +37,7 @@ export default function AdminScheduler() {
   return (
     <Page>
       <PageHeader>
-        <PageTitle>Scheduler</PageTitle>
+        <PageTitle><Clock />Scheduler</PageTitle>
       </PageHeader>
       {jobs.length === 0 ? (
         <Empty><EmptyDescription>No active teams.</EmptyDescription></Empty>

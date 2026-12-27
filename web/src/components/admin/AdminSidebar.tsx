@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
-import { Check, ChevronsUpDown, LogOut, LayoutDashboard, Building2, Users, MessageSquare, CalendarDays, Clock, Activity, Key, BarChart3, ClipboardCheck, RefreshCw } from 'lucide-react';
+import { Check, ChevronsUpDown, Laptop, LogOut, Moon, Sun, LayoutDashboard, Building2, Users, MessageSquare, CalendarDays, Clock, Activity, Key, BarChart3, ClipboardCheck, RefreshCw } from 'lucide-react';
 import { useAdminAuth, adminLogout } from '../../hooks/useAdminAuth';
+import { useTheme } from '../../context/ThemeContext';
 import { PENDING_TEAMS_CHANGED_EVENT } from '../../utils/adminEvents';
 import { Avatar, AvatarFallback, AvatarImage, avatarTone } from '@/components/ui/avatar';
 import {
@@ -9,6 +10,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -24,6 +27,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  SidebarTrigger,
 } from '@/components/ui/sidebar';
 
 const navItems = [
@@ -40,6 +44,12 @@ const navItems = [
   { to: '/admin/mcp-usage', icon: BarChart3, label: 'MCP Usage' },
   { to: '/admin/tokens', icon: Key, label: 'My Tokens' },
 ];
+
+const themes = [
+  { value: 'light', label: 'Light', icon: Sun },
+  { value: 'system', label: 'System', icon: Laptop },
+  { value: 'dark', label: 'Dark', icon: Moon },
+] as const;
 
 /** "Demo Platform" -> "DP", "Startise" -> "ST". */
 function initials(name: string) {
@@ -58,6 +68,7 @@ function OrgAvatar({ name }: { name: string }) {
 export function AdminSidebar() {
   const { user, organizations, isSuperAdmin, activeOrgId, setActiveOrgId } = useAdminAuth();
   const navigate = useNavigate();
+  const { theme, setTheme } = useTheme();
   const { pathname } = useLocation();
   const activeOrg = organizations.find(o => o.id === activeOrgId);
   const activeOrgLabel = activeOrg?.name || (isSuperAdmin ? 'All Organizations' : 'Select org');
@@ -91,12 +102,13 @@ export function AdminSidebar() {
   return (
     <Sidebar variant="inset" collapsible="icon">
       <SidebarHeader>
-        <div className="flex items-center gap-2.5 px-1 py-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+        <div className="flex items-center gap-2.5 px-1 py-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-0">
           <img src="/logo.png" alt="Daily Dose" className="size-7 rounded-lg shrink-0" />
-          <div className="truncate group-data-[collapsible=icon]:hidden">
+          <div className="flex-1 truncate group-data-[collapsible=icon]:hidden">
             <span className="text-sidebar-primary font-semibold text-sm">Daily Dose</span>
             <span className="text-sidebar-muted text-xs ml-1.5">Admin</span>
           </div>
+          <SidebarTrigger className="text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-accent-foreground" />
         </div>
       </SidebarHeader>
       <SidebarContent>
@@ -171,6 +183,19 @@ export function AdminSidebar() {
                     <div className="truncate text-xs text-muted-foreground">{user?.email || user?.slackUserId}</div>
                   </div>
                 </div>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>Theme</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={theme} onValueChange={value => setTheme(value as typeof theme)}>
+                  {themes.map(({ value, label, icon: Icon }) => (
+                    // Stay open: the change is visible behind the menu, and
+                    // people often try more than one.
+                    <DropdownMenuRadioItem key={value} value={value} onSelect={e => e.preventDefault()}>
+                      <Icon />
+                      {label}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => adminLogout()}>
                   <LogOut />
                   Log out

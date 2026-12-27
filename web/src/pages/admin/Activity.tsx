@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Activity as ActivityIcon } from 'lucide-react';
 import { DataTable, type TableFilter } from '../../components/admin/DataTable';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
 import { formatDate, formatDateTime } from '../../utils/adminFormat';
@@ -75,7 +76,7 @@ export default function AdminActivity() {
   return (
     <Page>
       <PageHeader>
-        <PageTitle>Activity</PageTitle>
+        <PageTitle><ActivityIcon />Activity</PageTitle>
       </PageHeader>
       {/* Keyed on the org so switching orgs clears the search box and page. */}
       <DataTable

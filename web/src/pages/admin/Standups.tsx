@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { X } from 'lucide-react';
+import { X, MessageSquare } from 'lucide-react';
 import { DataTable, type TableFilter } from '../../components/admin/DataTable';
 import { AdminModal } from '../../components/admin/AdminModal';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
@@ -150,7 +150,7 @@ export default function AdminStandups() {
   return (
     <Page>
       <PageHeader>
-        <PageTitle>Standups</PageTitle>
+        <PageTitle><MessageSquare />Standups</PageTitle>
       </PageHeader>
       <p className="text-muted-foreground text-sm">Click a row to view individual responses.</p>
       {/* Keyed on the org so switching orgs clears the search box and page. */}

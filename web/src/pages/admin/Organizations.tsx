@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Plus, Pencil, Trash2, UserPlus } from 'lucide-react';
+import { Plus, Pencil, Trash2, UserPlus, Building2 } from 'lucide-react';
 import { DataTable } from '../../components/admin/DataTable';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { AdminModal } from '../../components/admin/AdminModal';
@@ -110,7 +110,7 @@ export default function AdminOrganizations() {
   return (
     <Page>
       <PageHeader>
-        <PageTitle>Organizations</PageTitle>
+        <PageTitle><Building2 />Organizations</PageTitle>
         <PageActions>
           <Button onClick={openCreate}>
             <Plus />

@@ -2,8 +2,7 @@ import { useEffect } from 'react';
 import { useNavigate, Outlet } from 'react-router';
 import { AdminAuthProvider, useAdminAuthContext } from '../../context/AdminAuthContext';
 import { AdminSidebar } from './AdminSidebar';
-import { AdminTopBar } from './AdminTopBar';
-import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
+import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Spinner } from '@/components/ui/spinner';
 
@@ -32,8 +31,11 @@ function AdminLayoutInner() {
       <SidebarProvider>
         <AdminSidebar />
         <SidebarInset>
-          <AdminTopBar />
-          <div className="flex-1 pt-2">
+          {/* The sidebar is a sheet on small screens, and its own toggle is inside it. */}
+          <div className="px-3 pt-2 md:hidden">
+            <SidebarTrigger />
+          </div>
+          <div className="flex-1">
             <Outlet />
           </div>
         </SidebarInset>

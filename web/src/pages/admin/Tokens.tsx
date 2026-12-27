@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Trash2, Copy, Check } from 'lucide-react';
+import { Plus, Trash2, Copy, Check, Key } from 'lucide-react';
 import { DataTable } from '../../components/admin/DataTable';
 import { AdminModal } from '../../components/admin/AdminModal';
 import { StatusBadge } from '../../components/admin/StatusBadge';
@@ -131,7 +131,7 @@ export default function AdminTokens() {
   return (
     <Page>
       <PageHeader>
-        <PageTitle>My Tokens</PageTitle>
+        <PageTitle><Key />My Tokens</PageTitle>
         <PageActions>
           <Button onClick={openAdd}>
             <Plus /> Generate Token

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, X, RefreshCw } from 'lucide-react';
+import { Check, X, RefreshCw, ClipboardCheck } from 'lucide-react';
 import { DataTable } from '../../components/admin/DataTable';
 import { AdminModal } from '../../components/admin/AdminModal';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
@@ -111,7 +111,7 @@ export default function AdminApprovals() {
   return (
     <Page>
       <PageHeader>
-        <PageTitle>Pending Approvals</PageTitle>
+        <PageTitle><ClipboardCheck />Pending Approvals</PageTitle>
         <PageActions>
           <Button
             variant="outline"

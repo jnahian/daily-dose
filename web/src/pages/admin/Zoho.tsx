@@ -247,7 +247,7 @@ export default function AdminZoho() {
   return (
     <Page>
       <PageHeader>
-        <PageTitle>Zoho Sync</PageTitle>
+        <PageTitle><RefreshCw />Zoho Sync</PageTitle>
         {data?.credential && (
           <PageActions>
             <Button

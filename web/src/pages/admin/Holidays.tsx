@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Pencil, Trash2, Upload } from 'lucide-react';
+import { Plus, Pencil, Trash2, Upload, CalendarDays } from 'lucide-react';
 import { DataTable, type TableFilter } from '../../components/admin/DataTable';
 import { AdminModal } from '../../components/admin/AdminModal';
 import { ImportHolidaysModal } from '../../components/admin/ImportHolidaysModal';
@@ -140,7 +140,7 @@ export default function AdminHolidays() {
   return (
     <Page>
       <PageHeader>
-        <PageTitle>Holidays</PageTitle>
+        <PageTitle><CalendarDays />Holidays</PageTitle>
         <PageActions>
           <Button variant="outline" onClick={() => setImportOpen(true)}>
             <Upload /> Import

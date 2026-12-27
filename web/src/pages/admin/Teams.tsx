@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Pencil, Trash2, ArrowRightLeft } from 'lucide-react';
+import { Plus, Pencil, Trash2, ArrowRightLeft, Users } from 'lucide-react';
 import { DataTable } from '../../components/admin/DataTable';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { AdminModal } from '../../components/admin/AdminModal';
@@ -196,7 +196,7 @@ export default function AdminTeams() {
   return (
     <Page>
       <PageHeader>
-        <PageTitle>Teams</PageTitle>
+        <PageTitle><Users />Teams</PageTitle>
         <PageActions>
           <Button onClick={openCreate}>
             <Plus />

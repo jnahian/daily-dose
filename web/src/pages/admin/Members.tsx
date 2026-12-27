@@ -198,7 +198,7 @@ export default function AdminMembers() {
   return (
     <Page>
       <PageHeader>
-        <PageTitle>Members</PageTitle>
+        <PageTitle><Users />Members</PageTitle>
         {activeOrgId && (
           <PageActions>
             <Button onClick={() => openAdd(activeOrgId)}>
