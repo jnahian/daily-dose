@@ -73,7 +73,7 @@ const provider = {
   async exchangeRefreshToken(client, refreshToken) {
     let grant;
     try {
-      grant = await tokenSvc.rotateRefresh(refreshToken, client.client_id);
+      grant = await tokenSvc.refreshAccessToken(refreshToken, client.client_id);
     } catch (err) {
       throw new InvalidGrantError(err.message);
     }
@@ -83,14 +83,12 @@ const provider = {
   async verifyAccessToken(token) {
     const result = await tokenSvc.verifyAccessToken(token);
     if (!result) throw new InvalidTokenError("Token is invalid or expired");
-    const { row, user } = result;
+    const { row, user, expiresAt } = result;
     return {
       token,
       clientId: row.client_id,
       scopes: row.scope ? row.scope.split(" ") : [],
-      expiresAt: Math.floor(
-        new Date(row.access_token_expires_at).getTime() / 1000
-      ),
+      expiresAt: Math.floor(expiresAt.getTime() / 1000),
       resource: row.resource ? new URL(row.resource) : undefined,
       extra: { userId: user.id, user },
     };

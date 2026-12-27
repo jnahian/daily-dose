@@ -329,22 +329,40 @@ model oauth_tokens {
   id                       String        @id @default(uuid())
   client_id                String
   user_id                  String
-  access_token_hash        String        @unique
+  /// Unused since access tokens moved to oauth_access_tokens. Kept (nullable)
+  /// so the migration drops nothing; safe to remove in a later migration.
+  access_token_hash        String?       @unique
   refresh_token_hash       String        @unique
   scope                    String?
   resource                 String?
-  access_token_expires_at  DateTime
+  /// Unused, see access_token_hash.
+  access_token_expires_at  DateTime?
   refresh_token_expires_at DateTime
   revoked_at               DateTime?
   last_used_at             DateTime?
   created_at               DateTime      @default(now())
   client                   oauth_clients @relation(fields: [client_id], references: [id], onDelete: Cascade)
   user                     User          @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  access_tokens            oauth_access_tokens[]
 
   @@index([client_id])
   @@index([user_id])
   @@index([access_token_hash])
   @@index([refresh_token_hash])
+}
+
+/// Access tokens of a grant (an oauth_tokens row). A grant can hold several
+/// live ones at once, so parallel sessions of one client don't replace each
+/// other's token when they refresh.
+model oauth_access_tokens {
+  id         String       @id @default(uuid())
+  grant_id   String
+  token_hash String       @unique
+  expires_at DateTime
+  created_at DateTime     @default(now())
+  grant      oauth_tokens @relation(fields: [grant_id], references: [id], onDelete: Cascade)
+
+  @@index([grant_id])
 }
 
 model super_admins {
