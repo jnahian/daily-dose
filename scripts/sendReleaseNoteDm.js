@@ -132,8 +132,16 @@ async function main() {
     `\nRelease note v${entry.version} → ${users.length} user(s) (${audience}: ${AUDIENCES[audience]})`
   );
   console.log(`Changelog link in the message: ${changelogUrl}`);
-  for (const user of users) {
-    console.log(`  ${user.slackUserId}  ${user.name || ""}`);
+  if (users.length) {
+    // Keyed from 1 so the index column matches the progress counter.
+    console.table(
+      Object.fromEntries(
+        users.map((user, i) => [
+          i + 1,
+          { "Slack ID": user.slackUserId, Name: user.name || "" },
+        ])
+      )
+    );
   }
   if (opts.dryRun) {
     console.log("\nDry run: nothing sent.");
@@ -158,7 +166,10 @@ async function main() {
 
   let sent = 0;
   const failed = [];
-  for (const user of users) {
+  const width = String(users.length).length;
+  console.log("");
+  for (const [i, user] of users.entries()) {
+    const label = `[${String(i + 1).padStart(width)}/${users.length}] ${user.slackUserId}  ${user.name || ""}`;
     try {
       await client.chat.postMessage({
         channel: user.slackUserId,
@@ -166,10 +177,13 @@ async function main() {
         blocks,
       });
       sent++;
+      console.log(`${label}  sent`);
     } catch (err) {
-      failed.push(`${user.slackUserId} (${err.data?.error || err.message})`);
+      const reason = err.data?.error || err.message;
+      failed.push(`${user.slackUserId} (${reason})`);
+      console.log(`${label}  FAILED: ${reason}`);
     }
-    await sleep(SLEEP_MS);
+    if (i < users.length - 1) await sleep(SLEEP_MS);
   }
 
   console.log(`\nSent ${sent} of ${users.length}.`);
