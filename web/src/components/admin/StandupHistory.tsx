@@ -69,9 +69,17 @@ export function StandupHistory({ url, listClassName }: { url: string; listClassN
                   {e.hasBlockers && <Badge variant="destructive">Blocked</Badge>}
                 </div>
               </div>
-              <div className="text-xs text-foreground space-y-1 whitespace-pre-line">
-                <p><span className="text-muted-foreground">Yesterday: </span>{e.yesterdayTasks}</p>
-                <p><span className="text-muted-foreground">Today: </span>{e.todayTasks}</p>
+              <div className="text-xs text-foreground space-y-2 whitespace-pre-line">
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-muted-foreground mb-0.5">Yesterday</p>
+                    <p>{e.yesterdayTasks}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground mb-0.5">Today</p>
+                    <p>{e.todayTasks}</p>
+                  </div>
+                </div>
                 {e.hasBlockers && <p><span className="text-muted-foreground">Blockers: </span>{e.blockers}</p>}
               </div>
             </div>
