@@ -73,7 +73,7 @@ const provider = {
   async exchangeRefreshToken(client, refreshToken) {
     let grant;
     try {
-      grant = await tokenSvc.rotateRefresh(refreshToken, client.client_id);
+      grant = await tokenSvc.refreshAccessToken(refreshToken, client.client_id);
     } catch (err) {
       throw new InvalidGrantError(err.message);
     }

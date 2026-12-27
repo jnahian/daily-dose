@@ -1,4 +1,7 @@
 const {
+  InvalidTokenError,
+} = require("@modelcontextprotocol/sdk/server/auth/errors.js");
+const {
   mcpAuthRouter,
   getOAuthProtectedResourceMetadataUrl,
 } = require("@modelcontextprotocol/sdk/server/auth/router.js");
@@ -38,7 +41,15 @@ function challenge(res) {
   return res.status(401).json({ error: "Unauthorized" });
 }
 
+function serverError(res, err) {
+  console.error("MCP token validation error:", err.message);
+  return res.status(500).json({ error: "Internal server error" });
+}
+
 // Accept an OAuth access token OR a legacy ddm_ token; set req.mcpUser.
+// Only a token that was looked up and rejected gets a 401. A failed lookup
+// (database error) is a 500, so the client retries instead of treating a
+// good token as invalid and starting a refresh or a new sign-in.
 async function authenticateMcp(req, res, next) {
   const token = bearer(req);
   if (!token) return challenge(res);
@@ -46,8 +57,9 @@ async function authenticateMcp(req, res, next) {
     const info = await provider.verifyAccessToken(token);
     req.mcpUser = info.extra.user;
     return next();
-  } catch {
-    // fall through to legacy
+  } catch (err) {
+    if (!(err instanceof InvalidTokenError)) return serverError(res, err);
+    // not an OAuth token: fall through to legacy
   }
   try {
     const user = await legacyTokenService.validateToken(token);
@@ -56,7 +68,7 @@ async function authenticateMcp(req, res, next) {
       return next();
     }
   } catch (err) {
-    console.error("legacy token validation error:", err.message);
+    return serverError(res, err);
   }
   return challenge(res);
 }

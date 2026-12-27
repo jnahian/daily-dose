@@ -73,7 +73,7 @@ describe("oauthTokenService", () => {
     expect(await svc.verifyAccessToken("mcat_z")).toBeNull();
   });
 
-  it("rotateRefresh issues new tokens in place and rejects client mismatch", async () => {
+  it("refreshAccessToken issues a new access token, keeps the refresh token and rejects client mismatch", async () => {
     const row = {
       id: "g1",
       client_id: "c1",
@@ -85,14 +85,22 @@ describe("oauthTokenService", () => {
     };
     prisma.oauth_tokens.findUnique.mockResolvedValue(row);
     prisma.oauth_tokens.update.mockResolvedValue({});
-    const result = await svc.rotateRefresh("mcrt_abc", "c1");
+    const result = await svc.refreshAccessToken("mcrt_abc", "c1");
     expect(result.accessToken).toMatch(/^mcat_/);
-    expect(result.refreshToken).toMatch(/^mcrt_/);
+    expect(result.refreshToken).toBe("mcrt_abc");
     const upd = prisma.oauth_tokens.update.mock.calls[0][0].data;
     expect(upd.access_token_hash).toBe(svc.hashToken(result.accessToken));
-    expect(upd.refresh_token_hash).toBe(svc.hashToken(result.refreshToken));
+    expect(upd).not.toHaveProperty("refresh_token_hash");
+    expect(upd.refresh_token_expires_at.getTime()).toBeGreaterThan(
+      row.refresh_token_expires_at.getTime()
+    );
 
-    await expect(svc.rotateRefresh("mcrt_abc", "OTHER")).rejects.toThrow(
+    // The same refresh token works again: a lost response is recoverable.
+    const again = await svc.refreshAccessToken("mcrt_abc", "c1");
+    expect(again.refreshToken).toBe("mcrt_abc");
+    expect(again.accessToken).not.toBe(result.accessToken);
+
+    await expect(svc.refreshAccessToken("mcrt_abc", "OTHER")).rejects.toThrow(
       /client/i
     );
   });

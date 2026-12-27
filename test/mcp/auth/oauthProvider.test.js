@@ -6,7 +6,7 @@ jest.mock("../../../src/mcp/auth/slackAuthBridge", () => ({
 }));
 jest.mock("../../../src/mcp/auth/oauthTokenService", () => ({
   mintGrant: jest.fn(),
-  rotateRefresh: jest.fn(),
+  refreshAccessToken: jest.fn(),
   verifyAccessToken: jest.fn(),
   revokeRawToken: jest.fn(),
 }));
@@ -125,15 +125,15 @@ describe("oauthProvider", () => {
     expect(tokens.access_token).toBe("mcat_a");
   });
 
-  it("exchangeRefreshToken rotates and returns tokens", async () => {
-    tokenSvc.rotateRefresh.mockResolvedValue({
+  it("exchangeRefreshToken returns tokens", async () => {
+    tokenSvc.refreshAccessToken.mockResolvedValue({
       accessToken: "mcat_c",
       refreshToken: "mcrt_d",
       expiresIn: 3600,
       scope: "mcp",
     });
     const tokens = await provider.exchangeRefreshToken(client, "mcrt_old");
-    expect(tokenSvc.rotateRefresh).toHaveBeenCalledWith("mcrt_old", "c1");
+    expect(tokenSvc.refreshAccessToken).toHaveBeenCalledWith("mcrt_old", "c1");
     expect(tokens).toEqual({
       access_token: "mcat_c",
       token_type: "bearer",

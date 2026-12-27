@@ -5,6 +5,9 @@ jest.mock("../../../src/services/mcpTokenService", () => ({
   validateToken: jest.fn(),
 }));
 
+const {
+  InvalidTokenError,
+} = require("@modelcontextprotocol/sdk/server/auth/errors.js");
 const { provider } = require("../../../src/mcp/auth/oauthProvider");
 const legacy = require("../../../src/services/mcpTokenService");
 const { authenticateMcp } = require("../../../src/mcp/auth");
@@ -53,7 +56,7 @@ describe("authenticateMcp combined middleware", () => {
   });
 
   it("falls back to a legacy ddm_ token", async () => {
-    provider.verifyAccessToken.mockRejectedValue(new Error("nope"));
+    provider.verifyAccessToken.mockRejectedValue(new InvalidTokenError("nope"));
     legacy.validateToken.mockResolvedValue({ id: "u2" });
     const req = { headers: { authorization: "Bearer ddm_x" } };
     const next = jest.fn();
@@ -63,7 +66,7 @@ describe("authenticateMcp combined middleware", () => {
   });
 
   it("401s when both OAuth and legacy reject", async () => {
-    provider.verifyAccessToken.mockRejectedValue(new Error("nope"));
+    provider.verifyAccessToken.mockRejectedValue(new InvalidTokenError("nope"));
     legacy.validateToken.mockResolvedValue(null);
     const res = mockRes();
     const next = jest.fn();
@@ -73,6 +76,35 @@ describe("authenticateMcp combined middleware", () => {
       next
     );
     expect(res.statusCode).toBe(401);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it("500s, not 401s, when the OAuth token lookup itself fails", async () => {
+    provider.verifyAccessToken.mockRejectedValue(new Error("db down"));
+    const res = mockRes();
+    const next = jest.fn();
+    await authenticateMcp(
+      { headers: { authorization: "Bearer mcat_a" } },
+      res,
+      next
+    );
+    expect(res.statusCode).toBe(500);
+    expect(res.headers["WWW-Authenticate"]).toBeUndefined();
+    expect(legacy.validateToken).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it("500s when the legacy token lookup fails", async () => {
+    provider.verifyAccessToken.mockRejectedValue(new InvalidTokenError("nope"));
+    legacy.validateToken.mockRejectedValue(new Error("db down"));
+    const res = mockRes();
+    const next = jest.fn();
+    await authenticateMcp(
+      { headers: { authorization: "Bearer ddm_x" } },
+      res,
+      next
+    );
+    expect(res.statusCode).toBe(500);
     expect(next).not.toHaveBeenCalled();
   });
 });

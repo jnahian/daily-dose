@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- MCP OAuth connections no longer get signed out by a lost or duplicated token refresh. `oauthTokenService.rotateRefresh()` replaced the refresh token in place on every refresh (hourly, since access tokens last 1 hour), so if the response never reached the client, or two sessions refreshed at once, the client was left holding a dead refresh token and got `invalid_grant` on its next attempt. Production data for one Claude Code user showed 16 sign-ins since July, 15 of them ending on a refresh whose new access token was never used. The function is now `refreshAccessToken()`: it issues a new access token and slides the 90-day refresh expiry but keeps the same refresh token, which stays valid until revoked or idle for 90 days. Trade-off: refresh tokens are no longer single-use (they remain hashed at rest and revocable from `/mcp-tokens`). _User-facing: belongs in `web/src/data/changelog.json` at release time._
+- `authenticateMcp` (`src/mcp/auth/index.js`) returns **500** instead of a 401 challenge when the token lookup itself fails (for example a database error). It previously swallowed every error into a 401, telling the client a valid token was invalid and triggering needless refreshes or sign-ins. Only `InvalidTokenError` from the OAuth check falls through to the legacy `ddm_` check.
+
 ### Documentation
 
 - `DEPLOYMENT.md`: new **Running in Production (PM2)** section covering starting, restarting, logs and a manual tag deploy for the `DAILY_DOSE_BOT` process, plus the gotchas (`sudo pm2` shows a different, empty process list; `PORT` in `.env` is ignored under PM2 because `ecosystem.config.js`'s `env_production` sets it first). It replaces "Manual Deployment Commands", which used `git pull origin main` + `prisma db push` (leaves the schema ahead of the migration history, so a later `migrate deploy` can fail) and the wrong process name `daily-dose`. "Deployment Workflow" now describes the tag-triggered `deploy-version.yml` and notes `deploy.yml` (push to `main`) is disabled in GitHub. Setup step 5 clones into `/var/www/html/daily-dose/`, the path both workflows `cd` into, and Monitoring/Troubleshooting use `DAILY_DOSE_BOT`.

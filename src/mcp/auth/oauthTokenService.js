@@ -55,8 +55,11 @@ async function verifyAccessToken(raw) {
   return { row, user: row.user };
 }
 
-// Rotate in place: the connection row keeps its identity; old tokens stop matching.
-async function rotateRefresh(raw, clientId) {
+// The refresh token is deliberately NOT rotated: it stays valid until it is
+// revoked or idle for 90 days. Rotating it made one lost or duplicated refresh
+// response fatal (the client was left holding a dead token and had to sign in
+// again). Only the access token is replaced, and the 90-day window slides.
+async function refreshAccessToken(raw, clientId) {
   if (!raw || !raw.startsWith(REFRESH_PREFIX)) {
     throw new Error("invalid refresh token");
   }
@@ -70,12 +73,10 @@ async function rotateRefresh(raw, clientId) {
   if (row.client_id !== clientId) throw new Error("client mismatch");
 
   const accessToken = randomToken(ACCESS_PREFIX);
-  const refreshToken = randomToken(REFRESH_PREFIX);
   await prisma.oauth_tokens.update({
     where: { id: row.id },
     data: {
       access_token_hash: hashToken(accessToken),
-      refresh_token_hash: hashToken(refreshToken),
       access_token_expires_at: accessExpiry(),
       refresh_token_expires_at: refreshExpiry(),
       last_used_at: new Date(),
@@ -83,7 +84,7 @@ async function rotateRefresh(raw, clientId) {
   });
   return {
     accessToken,
-    refreshToken,
+    refreshToken: raw,
     expiresIn: ACCESS_TTL_SECONDS,
     scope: row.scope,
     resource: row.resource,
@@ -136,7 +137,7 @@ module.exports = {
   hashToken,
   mintGrant,
   verifyAccessToken,
-  rotateRefresh,
+  refreshAccessToken,
   revokeRawToken,
   listConnections,
   revokeConnection,
