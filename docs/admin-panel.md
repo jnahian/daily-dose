@@ -163,11 +163,14 @@ human-readable message for each `?error=` returned by the OAuth callback:
 Read-only stat cards from `GET /api/admin/stats`.
 
 - **Super admin, no org selected:** Organizations, Teams, Users, Standups Today
-  (global counts).
+  (global counts) plus one row per organization (`orgs[]`).
 - **Org-scoped:** Teams, Members, **Pending Approvals**
-  (`pendingTeamCount` — teams awaiting a decision, see Approvals below), and
-  **Today's Completion** rate (`todayResponses / activeTeamMembers`, as a
-  percentage).
+  (`pendingTeamCount`: teams awaiting a decision, see Approvals below),
+  **Today's Completion** (`today.submitted / today.expected`), each team's
+  standup for its own today (`teamsToday[]`), what needs attention
+  (`attention[]`), the 7 day trend (`trend`) and recent blockers (`blockers[]`).
+
+The response shapes are in the [API reference](#get-stats-response-shapes).
 
 Below the cards, an org-scoped **Activity** section (`DashboardCharts`) renders
 four views from a single `GET /stats/charts?orgId=&days=` call, with a range
@@ -184,8 +187,9 @@ active org, since there is nothing org-scoped to chart.
 > **The completion rate is approximate and labelled as such in the UI.**
 > `activeMembers` is the org's _current_ active team-member count; historical
 > membership isn't tracked, so a day before someone joined is measured against
-> today's roster and reads low. The existing "Today's Completion" card has
-> always worked this way — the chart just makes the caveat visible.
+> today's roster and reads low. `calendar[].expected` and the `/stats` trend
+> apply leave, work days and holidays per day, but against the same current
+> roster, so they carry the same caveat.
 
 Colour follows the `dataviz` skill's procedure and was validated with its
 checker against **this panel's surface (`#161b22`)**, not the skill's reference
@@ -613,7 +617,7 @@ super admin, or `OWNER`/`ADMIN` of the target org.
 | GET    | `/auth/slack`                          | public          | Start Slack OAuth                                     |
 | GET    | `/auth/callback`                       | public          | OAuth redirect target; sets session cookie            |
 | POST   | `/auth/logout`                         | auth            | Delete session, clear cookie                          |
-| GET    | `/stats`                               | auth            | Global (super admin, no `orgId`) or org-scoped        |
+| GET    | `/stats`                               | auth            | Global (super admin, no `orgId`) or org-scoped; below |
 | GET    | `/organizations`                       | **super admin** | List orgs with team/member counts                     |
 | POST   | `/organizations`                       | **super admin** | Create org                                            |
 | PUT    | `/organizations/:id`                   | **super admin** | Update org                                            |
@@ -642,7 +646,7 @@ super admin, or `OWNER`/`ADMIN` of the target org.
 | GET    | `/standups?orgId=&startDate=&endDate=` | org             | Summaries (default last 7 days)                       |
 | GET    | `/standups/:teamId/:date`              | org             | Individual responses                                  |
 | GET    | `/scheduler?orgId=`                    | org             | Per-team cron job status                              |
-| GET    | `/stats/charts?orgId=&days=`           | org             | Dashboard time series (window clamped 7–90)           |
+| GET    | `/stats/charts?orgId=&days=`           | org             | Dashboard time series (window clamped 7–90); below    |
 | GET    | `/zoho?orgId=`                         | org             | Credential state, latest run per type, mappings       |
 | POST   | `/zoho/mappings`                       | org             | Map a Slack user to a Zoho employee ID                |
 | DELETE | `/zoho/mappings/:id`                   | org             | Remove a mapping                                      |
@@ -653,6 +657,160 @@ super admin, or `OWNER`/`ADMIN` of the target org.
 | DELETE | `/tokens/:id`                          | auth            | Revoke one of the caller's tokens                     |
 | GET    | `/connections`                         | auth            | List caller's connected OAuth clients                 |
 | DELETE | `/connections/:clientId`               | auth            | Disconnect a client (revoke its grants)               |
+
+### `GET /stats` response shapes
+
+Computed in `src/services/adminStatsService.js`. One definition is used
+throughout: a member is **expected** on calendar day D for a team when the team
+is not deleted, has `status = ACTIVE` and `isActive`; the `TeamMember` row is
+active; the user has no leave covering D; and D is a working day for the user
+(`user.workDays`, or the org default) that is not an org holiday. This mirrors
+`standupService.getActiveMembers`, the bot's rule for who gets a reminder.
+"Today" is per team, in the team's own timezone. Roster history is not tracked,
+so past days are measured against the current roster.
+
+**`GET /stats?orgId=<id>`** (org admin/owner or super admin):
+
+```jsonc
+{
+  "teamCount": 6, // non-deleted teams
+  "memberCount": 7, // active org members
+  "pendingTeamCount": 2,
+  "todayCompletionRate": 67, // round(100 * today.submitted / today.expected), 0 when nobody is expected
+  "today": { "submitted": 2, "expected": 3, "late": 1, "onLeave": 1 }, // totals over teamsToday; onLeave counts distinct users
+  "trend": { "completion7d": 17, "completionPrev7d": 6 }, // % of expected submissions received over the last 7 days (today included) and the 7 before; null when nobody was expected
+  "teamsToday": [
+    // every non-deleted team with status ACTIVE, sorted by name
+    {
+      "teamId": "…",
+      "teamName": "Alpha",
+      "timezone": "Asia/Dhaka",
+      "date": "2026-07-29", // the team's local today
+      "standupTime": "10:00",
+      "postingTime": "11:30",
+      "isActive": true, // false: listed, but nobody is expected
+      "workingDay": true, // false when it is a holiday or non-work day for every member
+      "expected": 3,
+      "submitted": 2, // expected members who responded
+      "late": 1, // of those, how many were late
+      "onLeave": 1,
+      "notSubmitted": [{ "userId": "…", "name": "eve" }],
+      "posted": false, // a StandupPost exists for this team and date
+    },
+  ],
+  "attention": [
+    // only the items that are true, in this order
+    { "type": "pending_approvals", "count": 2 },
+    {
+      "type": "not_submitted",
+      "teamId": "…",
+      "teamName": "Alpha",
+      "date": "2026-07-29",
+      "count": 1,
+      "names": ["eve"],
+    },
+    {
+      "type": "zoho_sync",
+      "syncType": "HOLIDAY",
+      "status": "FAILED",
+      "message": "The last holiday sync failed.",
+    },
+    { "type": "team_no_members", "teamId": "…", "teamName": "Delta" },
+    {
+      "type": "team_time_order",
+      "teamId": "…",
+      "teamName": "Delta",
+      "standupTime": "12:00",
+      "postingTime": "11:00",
+    },
+  ],
+  "blockers": [
+    // responses with blockers from the last 7 days, newest first, max 20
+    {
+      "id": "…",
+      "teamId": "…",
+      "teamName": "Alpha",
+      "member": "eve",
+      "date": "2026-07-29",
+      "text": "Waiting on API keys",
+      "isLate": true,
+    },
+  ],
+  "generatedAt": "2026-07-29T05:00:00.000Z",
+}
+```
+
+Attention rules:
+
+- `not_submitted`: one per active team, only on a working day, with at least one
+  expected member outstanding, and only once the team's local time has reached
+  its `standupTime`.
+- `zoho_sync`: the latest run per sync type (`HOLIDAY`, `LEAVE`) when it failed
+  (`status: "FAILED"`, a fixed message) or carries the "nothing synced" warning
+  from `serializeSyncRun` (`status: "WARNING"`). The raw `run.error` is never
+  sent. Omitted when the org has no Zoho credential.
+- `team_no_members`: an active team with no active members.
+- `team_time_order`: an active team whose `standupTime` is not before its
+  `postingTime`.
+
+**`GET /stats`** with no `orgId` (super admin only; anyone else gets the `400`
+from `verifyOrgAccess`):
+
+```jsonc
+{
+  "orgCount": 2,
+  "teamCount": 6,
+  "userCount": 40,
+  "todayStandups": 9, // responses whose standupDate is the current UTC calendar day
+  "orgs": [
+    // non-deleted orgs, sorted by name
+    {
+      "id": "…",
+      "name": "Acme",
+      "teamCount": 6, // non-deleted teams
+      "memberCount": 7, // active org members
+      "completion7d": 17, // same definition as trend.completion7d; null when nobody was expected
+      "lastActivityAt": "2026-07-29T04:10:00.000Z", // latest StandupResponse.submittedAt, or null
+    },
+  ],
+  "generatedAt": "2026-07-29T05:00:00.000Z",
+}
+```
+
+### `GET /stats/charts` response shape
+
+```jsonc
+{
+  "days": 30, // the window after clamping to 7..90
+  "activeMembers": 8, // current active team memberships in the org
+  "daily": [{ "day": "2026-07-28", "submitted": 8, "late": 3 }], // only days with submissions
+  "calendar": [
+    // exactly one entry per UTC calendar day of the window, ascending
+    {
+      "day": "2026-07-28",
+      "expected": 0,
+      "working": false,
+      "holiday": "Founders Day",
+    },
+  ],
+  "byTeam": [
+    {
+      "teamId": "…",
+      "team": "Engineering",
+      "submitted": 10,
+      "late": 3,
+      "onTime": 7,
+    },
+  ],
+  "activity": [{ "member": "alice", "day": "2026-07-28", "late": true }],
+}
+```
+
+`calendar[].expected` is the number of expected submissions that day, summed
+over the org's active teams (a user on two teams counts twice). `working` is
+true when anyone was expected, or when the day is not a holiday and is a work
+day for at least one member (everyone on leave still reads as a working day).
+`holiday` is the org holiday's name, or `null`.
 
 Common error responses: `400` (missing/invalid input, e.g. no `orgId`),
 `401` (no/expired session), `403` (not authorized for org / not super admin),

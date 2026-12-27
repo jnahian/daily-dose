@@ -13,7 +13,11 @@ jest.mock("../../src/config/prisma", () => ({
   sessions: { findUnique: jest.fn() },
   super_admins: { findUnique: jest.fn() },
   organizationMember: { findFirst: jest.fn() },
-  teamMember: { count: jest.fn() },
+  organization: { findUnique: jest.fn() },
+  team: { findMany: jest.fn() },
+  teamMember: { count: jest.fn(), findMany: jest.fn() },
+  leave: { findMany: jest.fn() },
+  holiday: { findMany: jest.fn() },
   $queryRaw: jest.fn(),
 }));
 
@@ -67,6 +71,19 @@ beforeEach(() => {
     role: "ADMIN",
   });
   prisma.teamMember.count.mockResolvedValue(8);
+  // The calendar's roster: one team, one member on the default work week.
+  prisma.organization.findUnique.mockResolvedValue({
+    id: ORG_ID,
+    settings: { defaultWorkDays: [1, 2, 3, 4, 5] },
+  });
+  prisma.team.findMany.mockResolvedValue([{ id: "t1" }]);
+  prisma.teamMember.findMany.mockResolvedValue([
+    { teamId: "t1", userId: "u1", user: { workDays: null } },
+  ]);
+  prisma.leave.findMany.mockResolvedValue([]);
+  prisma.holiday.findMany.mockResolvedValue([
+    { date: day("2026-05-19"), name: "Spring Break" },
+  ]);
   // The three raw queries resolve in the order they're passed to Promise.all:
   // daily, byTeam, activity.
   prisma.$queryRaw
@@ -75,8 +92,8 @@ beforeEach(() => {
       { day: day("2026-07-28"), submitted: 8, late: 3 },
     ])
     .mockResolvedValueOnce([
-      { team: "Engineering", submitted: 10, late: 3 },
-      { team: "Design", submitted: 4, late: 1 },
+      { teamId: "t1", team: "Engineering", submitted: 10, late: 3 },
+      { teamId: "t2", team: "Design", submitted: 4, late: 1 },
     ])
     .mockResolvedValueOnce([
       { member: "alice", day: day("2026-07-27"), late: false },
@@ -108,6 +125,7 @@ describe("GET /stats/charts", () => {
     const { body } = await callRoute(`/stats/charts?orgId=${ORG_ID}`);
 
     expect(body.byTeam[0]).toEqual({
+      teamId: "t1",
       team: "Engineering",
       submitted: 10,
       late: 3,
@@ -148,6 +166,33 @@ describe("GET /stats/charts", () => {
       for (const call of prisma.$queryRaw.mock.calls) {
         expect(call[2].toISOString()).toBe("2026-04-21T00:00:00.000Z");
       }
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  // Unlike `daily`, the calendar has a row for every day of the window, so the
+  // client can tell "nobody submitted" from "nobody was expected".
+  it("returns a calendar entry for every day of the window", async () => {
+    // Wednesday 20 May 2026.
+    jest.useFakeTimers().setSystemTime(new Date("2026-05-20T14:30:00.000Z"));
+    try {
+      const { body } = await callRoute(`/stats/charts?orgId=${ORG_ID}&days=7`);
+
+      expect(body.calendar).toEqual([
+        { day: "2026-05-14", expected: 1, working: true, holiday: null },
+        { day: "2026-05-15", expected: 1, working: true, holiday: null },
+        { day: "2026-05-16", expected: 0, working: false, holiday: null },
+        { day: "2026-05-17", expected: 0, working: false, holiday: null },
+        { day: "2026-05-18", expected: 1, working: true, holiday: null },
+        {
+          day: "2026-05-19",
+          expected: 0,
+          working: false,
+          holiday: "Spring Break",
+        },
+        { day: "2026-05-20", expected: 1, working: true, holiday: null },
+      ]);
     } finally {
       jest.useRealTimers();
     }

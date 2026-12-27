@@ -7,6 +7,7 @@ const slackClient = new WebClient(process.env.BOT_TOKEN);
 const crypto = require("crypto");
 const schedulerService = require("../services/schedulerService");
 const teamService = require("../services/teamService");
+const adminStatsService = require("../services/adminStatsService");
 const mcpTokenService = require("../services/mcpTokenService");
 const channelService = require("../services/channelService");
 const changelogBroadcastService = require("../services/changelogBroadcastService");
@@ -527,60 +528,11 @@ router.get("/stats", requireAuth, async (req, res) => {
     });
     const isSuperAdmin = !!(sa && !sa.revoked_at);
     if (isSuperAdmin && !orgId) {
-      const [orgCount, teamCount, userCount, todayStandups] = await Promise.all(
-        [
-          prisma.organization.count({ where: { deletedAt: null } }),
-          prisma.team.count({ where: { deletedAt: null } }),
-          prisma.user.count(),
-          prisma.standupResponse.count({
-            where: { standupDate: new Date(new Date().setHours(0, 0, 0, 0)) },
-          }),
-        ]
-      );
-      return res.json({ orgCount, teamCount, userCount, todayStandups });
+      return res.json(await adminStatsService.getGlobalStats());
     }
     const allowed = await verifyOrgAccess(req, res, orgId);
     if (!allowed) return;
-    const targetOrgId = orgId;
-    const [
-      teamCount,
-      memberCount,
-      todayResponses,
-      totalMembers,
-      pendingTeamCount,
-    ] = await Promise.all([
-      prisma.team.count({
-        where: { organizationId: targetOrgId, deletedAt: null },
-      }),
-      prisma.organizationMember.count({
-        where: { organizationId: targetOrgId, isActive: true },
-      }),
-      prisma.standupResponse.count({
-        where: {
-          standupDate: new Date(new Date().setHours(0, 0, 0, 0)),
-          team: { organizationId: targetOrgId },
-        },
-      }),
-      prisma.teamMember.count({
-        where: { team: { organizationId: targetOrgId }, isActive: true },
-      }),
-      prisma.team.count({
-        where: {
-          organizationId: targetOrgId,
-          status: "PENDING",
-          deletedAt: null,
-        },
-      }),
-    ]);
-    res.json({
-      teamCount,
-      memberCount,
-      pendingTeamCount,
-      todayCompletionRate:
-        totalMembers > 0
-          ? Math.round((todayResponses / totalMembers) * 100)
-          : 0,
-    });
+    res.json(await adminStatsService.getOrgStats(orgId, serializeSyncRun));
   } catch (err) {
     console.error("GET /stats error:", err.message);
     res.status(500).json({ error: "Internal server error" });
@@ -1913,8 +1865,9 @@ router.get("/activity", requireAuth, async (req, res) => {
 // NOTE on the completion rate: `activeMembers` is the org's *current* active
 // team-member count. Historical membership isn't tracked, so a day before
 // someone joined is measured against today's roster and reads low. The
-// dashboard's existing "Today's Completion" stat already works this way; the
 // chart labels it as approximate rather than silently implying otherwise.
+// `calendar[].expected` has the same caveat: it applies leave, work days and
+// holidays per day, but against the current roster.
 router.get("/stats/charts", requireAuth, async (req, res) => {
   try {
     const { orgId, days = "30" } = req.query;
@@ -1943,7 +1896,8 @@ router.get("/stats/charts", requireAuth, async (req, res) => {
         ORDER BY 1 ASC
       `,
       prisma.$queryRaw`
-        SELECT t.name AS team,
+        SELECT t.id AS "teamId",
+               t.name AS team,
                COUNT(*)::int AS submitted,
                COUNT(*) FILTER (WHERE r.is_late)::int AS late
         FROM standup_responses r
@@ -1952,8 +1906,8 @@ router.get("/stats/charts", requireAuth, async (req, res) => {
           AND t.deleted_at IS NULL
           AND r.deleted_at IS NULL
           AND r.standup_date >= ${since}
-        GROUP BY 1
-        ORDER BY 2 DESC
+        GROUP BY 1, 2
+        ORDER BY 3 DESC
       `,
       prisma.$queryRaw`
         SELECT COALESCE(u.name, u.username, u.slack_user_id) AS member,
@@ -1973,6 +1927,7 @@ router.get("/stats/charts", requireAuth, async (req, res) => {
         where: { team: { organizationId: orgId }, isActive: true },
       }),
     ]);
+    const calendar = await adminStatsService.getCalendar(orgId, window);
 
     const toDay = (d) => d.toISOString().slice(0, 10);
 
@@ -1984,7 +1939,9 @@ router.get("/stats/charts", requireAuth, async (req, res) => {
         submitted: r.submitted,
         late: r.late,
       })),
+      calendar,
       byTeam: byTeam.map((r) => ({
+        teamId: r.teamId,
         team: r.team,
         submitted: r.submitted,
         late: r.late,

@@ -71,3 +71,8 @@ export function dateStatus(value: string | Date | null | undefined): HolidayStat
   if (key === today) return 'today';
   return key > today ? 'upcoming' : 'passed';
 }
+
+/** Formats a timestamp as "14:05" in the viewer's local time. */
+export function formatTime(value: string | Date | null | undefined): string {
+  return parseInstant(value)?.format('HH:mm') ?? EM_DASH;
+}
