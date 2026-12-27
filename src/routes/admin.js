@@ -188,12 +188,30 @@ router.get("/me", requireAuth, async (req, res) => {
       }));
     }
 
+    // The Slack profile picture, read live with the bot token (users:read)
+    // rather than stored, so there is no column to keep fresh. A failed
+    // lookup (no token in local dev, a deactivated account, a user from
+    // another workspace) only means the UI falls back to initials.
+    let avatar = null;
+    try {
+      const info = await slackClient.users.info({
+        user: req.adminUser.slackUserId,
+      });
+      avatar = info.user?.profile?.image_72 || null;
+    } catch {
+      avatar = null;
+    }
+
     res.json({
       user: {
         id: req.adminUser.id,
         slackUserId: req.adminUser.slackUserId,
-        name: req.adminUser.username || req.adminUser.slackUserId,
-        avatar: null,
+        name:
+          req.adminUser.name ||
+          req.adminUser.username ||
+          req.adminUser.slackUserId,
+        email: req.adminUser.email || null,
+        avatar,
       },
       isSuperAdmin,
       organizations,
@@ -1054,7 +1072,7 @@ router.get("/members", requireAuth, async (req, res) => {
         id: m.id,
         userId: m.userId,
         slackUserId: m.user.slackUserId,
-        name: m.user.username || m.user.slackUserId,
+        name: m.user.name || m.user.username || m.user.slackUserId,
         role: m.role,
         teams: m.user.teams.map((tm) => ({
           teamMemberId: tm.id,
@@ -1117,7 +1135,7 @@ router.post("/members", requireAuth, async (req, res) => {
       id: member.id,
       userId: user.id,
       slackUserId: user.slackUserId,
-      name: user.username || user.slackUserId,
+      name: user.name || user.username || user.slackUserId,
       role: member.role,
       teams: [],
       receiveNotifications: true,
@@ -1582,7 +1600,9 @@ router.get("/standups/:teamId/:date", requireAuth, async (req, res) => {
     if (!allowed) return;
     const responses = await prisma.standupResponse.findMany({
       where: { teamId, standupDate: new Date(date) },
-      include: { user: { select: { slackUserId: true, username: true } } },
+      include: {
+        user: { select: { slackUserId: true, name: true, username: true } },
+      },
       orderBy: { submittedAt: "asc" },
     });
     res.json(
@@ -1590,7 +1610,7 @@ router.get("/standups/:teamId/:date", requireAuth, async (req, res) => {
         id: r.id,
         user: {
           slackUserId: r.user.slackUserId,
-          name: r.user.username || r.user.slackUserId,
+          name: r.user.name || r.user.username || r.user.slackUserId,
         },
         yesterdayTasks: r.yesterdayTasks,
         todayTasks: r.todayTasks,
@@ -1836,7 +1856,7 @@ router.get("/activity", requireAuth, async (req, res) => {
     const responses = await prisma.standupResponse.findMany({
       where: { team: { organizationId: orgId } },
       include: {
-        user: { select: { slackUserId: true, username: true } },
+        user: { select: { slackUserId: true, name: true, username: true } },
         team: { select: { name: true } },
       },
       orderBy: { submittedAt: "desc" },
@@ -1845,7 +1865,7 @@ router.get("/activity", requireAuth, async (req, res) => {
     res.json(
       responses.map((r) => ({
         type: "standup_submitted",
-        user: r.user.username || r.user.slackUserId,
+        user: r.user.name || r.user.username || r.user.slackUserId,
         team: r.team.name,
         date: r.standupDate,
         isLate: r.isLate,
@@ -1972,7 +1992,7 @@ router.get("/mcp-usage", requireAuth, async (req, res) => {
     const since = new Date(Date.now() - window * 24 * 60 * 60 * 1000);
 
     const rows = await prisma.$queryRaw`
-      SELECT COALESCE(u.username, u.slack_user_id) AS user,
+      SELECT COALESCE(u.name, u.username, u.slack_user_id) AS user,
              DATE_TRUNC('day', c.created_at)::date AS day,
              COUNT(*)::int AS count
       FROM mcp_tool_calls c

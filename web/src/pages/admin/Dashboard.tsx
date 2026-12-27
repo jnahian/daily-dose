@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Building2, CalendarOff, ClipboardCheck, MessageSquare, RefreshCw, TrendingUp, Users } from 'lucide-react';
+import { Building2, CalendarOff, ClipboardCheck, MessageSquare, RefreshCw, TrendingUp, Users, LayoutDashboard } from 'lucide-react';
 import { StatCard } from '../../components/admin/StatCard';
 import { DashboardCharts } from '../../components/admin/DashboardCharts';
 import { AttentionCard } from '../../components/admin/dashboard/AttentionCard';
@@ -64,7 +64,7 @@ export default function AdminDashboard() {
   return (
     <Page>
       <PageHeader>
-        <PageTitle>Dashboard</PageTitle>
+        <PageTitle><LayoutDashboard />Dashboard</PageTitle>
         <PageActions>
           {stats?.generatedAt && (
             <span className="text-xs text-muted-foreground tabular-nums" title={formatDateTime(stats.generatedAt)}>

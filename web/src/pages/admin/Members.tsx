@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Plus, Pencil, Trash2, Users } from 'lucide-react';
 import { DataTable } from '../../components/admin/DataTable';
@@ -11,7 +11,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Page, PageActions, PageHeader, PageTitle } from '@/components/ui/page';
-import { formatDate } from '../../utils/adminFormat';
+import { formatDate, isWithinLastDays } from '../../utils/adminFormat';
 
 interface Team {
   id: string;
@@ -53,6 +53,13 @@ export default function AdminMembers() {
   const [addTeamId, setAddTeamId] = useState('');
   const [addTeamRole, setAddTeamRole] = useState<'MEMBER' | 'ADMIN'>('MEMBER');
   const [managingMember, setManagingMember] = useState<Member | null>(null);
+
+  const teamOptions = useMemo(
+    () => [...new Map(members.flatMap(m => m.teams).map(t => [t.id, t.name])).entries()]
+      .map(([id, name]) => ({ value: id, label: name }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+    [members]
+  );
 
   useEffect(() => {
     if (!activeOrgId) return;
@@ -191,7 +198,7 @@ export default function AdminMembers() {
   return (
     <Page>
       <PageHeader>
-        <PageTitle>Members</PageTitle>
+        <PageTitle><Users />Members</PageTitle>
         {activeOrgId && (
           <PageActions>
             <Button onClick={() => openAdd(activeOrgId)}>
@@ -206,14 +213,15 @@ export default function AdminMembers() {
       <DataTable
         key={activeOrgId}
         columns={[
-          { key: 'name', label: 'Name' },
-          { key: 'slackUserId', label: 'Slack ID' },
+          { key: 'name', label: 'Name', sort: 'text' },
+          { key: 'slackUserId', label: 'Slack ID', sort: 'text' },
           {
-            key: 'role', label: 'Role',
+            key: 'role', label: 'Role', sort: 'text',
             render: (m) => <StatusBadge variant={roleVariant(m.role) as 'owner' | 'admin' | 'member'} label={m.role} />
           },
           {
-            key: 'teams', label: 'Teams',
+            key: 'teams', label: 'Teams', sort: 'number',
+            sortValue: (m) => m.teams.length,
             // Without this the search would stringify the array to
             // "[object Object]": no team name would match, and "object" would
             // match every row that has one.
@@ -221,7 +229,8 @@ export default function AdminMembers() {
             render: (m) => <span className="text-muted-foreground">{m.teams.map(t => t.name).join(', ') || '—'}</span>
           },
           {
-            key: 'lastStandupDate', label: 'Last Standup',
+            key: 'lastStandupDate', label: 'Last Standup', sort: 'date',
+            sortValue: (m) => m.lastStandupDate,
             // Search the rendered text, not the raw ISO string.
             value: (m) => formatDate(m.lastStandupDate),
             render: (m) => <span className="text-muted-foreground tabular-nums">{formatDate(m.lastStandupDate)}</span>
@@ -259,6 +268,27 @@ export default function AdminMembers() {
           }
         ]}
         rows={members}
+        filters={[
+          {
+            key: 'role', label: 'Role',
+            options: ROLES.map(r => ({ value: r, label: r })),
+            matches: (m, v) => m.role === v,
+          },
+          {
+            key: 'team', label: 'Team',
+            options: teamOptions,
+            matches: (m, v) => m.teams.some(t => t.id === v),
+          },
+          {
+            key: 'lastStandup', label: 'Last standup',
+            options: [
+              { value: 'recent', label: 'In the last 7 days' },
+              { value: 'stale', label: 'Not in the last 7 days' },
+            ],
+            matches: (m, v) => isWithinLastDays(m.lastStandupDate, 7) === (v === 'recent'),
+          },
+        ]}
+        defaultSort={{ key: 'name', direction: 'asc' }}
         emptyMessage="No members found."
       />
 

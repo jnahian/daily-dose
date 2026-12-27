@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { BarChart3 } from 'lucide-react';
 import {
   CartesianGrid,
   Legend,
@@ -121,7 +122,7 @@ export default function AdminMcpUsage() {
   return (
     <Page>
       <PageHeader>
-        <PageTitle>MCP Usage</PageTitle>
+        <PageTitle><BarChart3 />MCP Usage</PageTitle>
         <PageActions>
           {RANGES.map(r => (
             <Button

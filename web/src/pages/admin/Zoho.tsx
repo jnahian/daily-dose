@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, Plus, Trash2, AlertTriangle } from 'lucide-react';
 import { AdminModal } from '../../components/admin/AdminModal';
+import { DataTable } from '../../components/admin/DataTable';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { Page, PageActions, PageHeader, PageTitle } from '@/components/ui/page';
+import { Page, PageActions, PageHeader, PageTitle, Section, SectionHeader, SectionTitle } from '@/components/ui/page';
 import { Spinner } from '@/components/ui/spinner';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 interface SyncRun {
   status: 'SUCCESS' | 'FAILED';
@@ -247,7 +247,7 @@ export default function AdminZoho() {
   return (
     <Page>
       <PageHeader>
-        <PageTitle>Zoho Sync</PageTitle>
+        <PageTitle><RefreshCw />Zoho Sync</PageTitle>
         {data?.credential && (
           <PageActions>
             <Button
@@ -315,37 +315,37 @@ export default function AdminZoho() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                Employee mappings ({data.mappings.length})
-              </CardTitle>
-              <CardAction>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => { setForm({ slackUserId: '', zohoEmployeeId: '' }); setFormError(null); setMapOpen(true); }}
-                >
-                  <Plus /> Map member
-                </Button>
-              </CardAction>
-            </CardHeader>
-            <CardContent>
+          {/* A section, not a card: DataTable draws its own card. */}
+          <Section>
+            <SectionHeader>
+              <SectionTitle>Employee mappings ({data.mappings.length})</SectionTitle>
+              <Button
+                variant="outline"
+                size="sm"
+                className="ml-auto"
+                onClick={() => { setForm({ slackUserId: '', zohoEmployeeId: '' }); setFormError(null); setMapOpen(true); }}
+              >
+                <Plus /> Map member
+              </Button>
+            </SectionHeader>
               {data.mappings.length === 0 ? (
-                <p className="text-xs text-muted-foreground py-2">
-                  No members mapped. Leave records for unmapped employees are skipped.
-                </p>
+                <Card>
+                  <CardContent className="text-xs text-muted-foreground">
+                    No members mapped. Leave records for unmapped employees are skipped.
+                  </CardContent>
+                </Card>
               ) : (
-                <Table>
-                  <TableHeader className="sr-only">
-                    <TableRow><TableHead scope="col">Member</TableHead><TableHead scope="col">Zoho employee ID</TableHead><TableHead scope="col">Actions</TableHead></TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {data.mappings.map(m => (
-                      <TableRow key={m.id} className="hover:bg-transparent">
-                        <TableCell>{m.name}</TableCell>
-                        <TableCell className="text-muted-foreground font-mono text-xs">{m.zohoEmployeeId}</TableCell>
-                        <TableCell className="text-right">
+                <DataTable
+                  columns={[
+                    { key: 'name', label: 'Member', sort: 'text' },
+                    {
+                      key: 'zohoEmployeeId', label: 'Zoho employee ID', sort: 'text',
+                      render: (m) => <span className="text-muted-foreground font-mono text-xs">{m.zohoEmployeeId}</span>,
+                    },
+                    {
+                      key: 'actions', label: '', searchable: false,
+                      render: (m) => (
+                        <div className="flex justify-end">
                           <Button
                             variant="ghost"
                             size="icon-sm"
@@ -355,14 +355,17 @@ export default function AdminZoho() {
                           >
                             <Trash2 />
                           </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                        </div>
+                      ),
+                    },
+                  ]}
+                  rows={data.mappings}
+                  urlPrefix="map."
+                  pageSize={10}
+                  searchPlaceholder="Search mappings…"
+                />
               )}
-            </CardContent>
-          </Card>
+          </Section>
         </div>
       )}
 

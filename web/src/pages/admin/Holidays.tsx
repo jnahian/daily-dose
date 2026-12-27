@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Pencil, Trash2, Upload } from 'lucide-react';
-import { DataTable } from '../../components/admin/DataTable';
+import { Plus, Pencil, Trash2, Upload, CalendarDays } from 'lucide-react';
+import { DataTable, type TableFilter } from '../../components/admin/DataTable';
 import { AdminModal } from '../../components/admin/AdminModal';
+import { DatePicker } from '../../components/admin/DatePicker';
 import { ImportHolidaysModal } from '../../components/admin/ImportHolidaysModal';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
-import { formatDate, dateStatus, type HolidayStatus } from '../../utils/adminFormat';
+import { formatDate, dateStatus, yearOf, type HolidayStatus } from '../../utils/adminFormat';
 import { Button } from '@/components/ui/button';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -16,6 +17,7 @@ interface Holiday {
   name: string;
   date: string;
   description: string | null;
+  source: string;
 }
 
 const emptyForm = { name: '', date: '', description: '' };
@@ -24,6 +26,11 @@ const STATUS_LABEL: Record<HolidayStatus, string> = {
   upcoming: 'Upcoming',
   today: 'Today',
   passed: 'Passed',
+};
+
+const SOURCE_LABEL: Record<string, string> = {
+  MANUAL: 'Added by hand',
+  ZOHO: 'Synced from Zoho',
 };
 
 const STATUS_VARIANT: Record<HolidayStatus, 'active' | 'admin' | 'inactive'> = {
@@ -50,12 +57,30 @@ export default function AdminHolidays() {
 
   useEffect(loadHolidays, [activeOrgId]);
 
-  // Newest first: the next holiday and the ones just gone are what an operator
-  // is usually looking for, not January of whichever year the list starts in.
-  const sortedHolidays = useMemo(
-    () => [...holidays].sort((a, b) => b.date.localeCompare(a.date)),
-    [holidays]
-  );
+  const filters = useMemo<TableFilter<Holiday>[]>(() => {
+    const years = [...new Set(holidays.map(h => yearOf(h.date)).filter(Boolean))].sort().reverse();
+    const sources = [...new Set(holidays.map(h => h.source).filter(Boolean))].sort();
+    return [
+      {
+        key: 'status',
+        label: 'Status',
+        options: (Object.keys(STATUS_LABEL) as HolidayStatus[]).map(s => ({ value: s, label: STATUS_LABEL[s] })),
+        matches: (h, value) => dateStatus(h.date) === value,
+      },
+      {
+        key: 'year',
+        label: 'Year',
+        options: years.map(y => ({ value: y, label: y })),
+        matches: (h, value) => yearOf(h.date) === value,
+      },
+      {
+        key: 'source',
+        label: 'Source',
+        options: sources.map(s => ({ value: s, label: SOURCE_LABEL[s] ?? s })),
+        matches: (h, value) => h.source === value,
+      },
+    ];
+  }, [holidays]);
 
   const openAdd = () => { setForm(emptyForm); setSelected(null); setModal('add'); };
   const openEdit = (h: Holiday) => {
@@ -116,7 +141,7 @@ export default function AdminHolidays() {
   return (
     <Page>
       <PageHeader>
-        <PageTitle>Holidays</PageTitle>
+        <PageTitle><CalendarDays />Holidays</PageTitle>
         <PageActions>
           <Button variant="outline" onClick={() => setImportOpen(true)}>
             <Upload /> Import
@@ -137,19 +162,22 @@ export default function AdminHolidays() {
             // Search the rendered text ("26 Mar, 26"), not the raw ISO string.
             value: (h) => formatDate(h.date),
             render: (h) => <span className="tabular-nums">{formatDate(h.date)}</span>,
+            sort: 'date',
+            sortValue: (h) => h.date,
           },
-          { key: 'name', label: 'Name' },
+          { key: 'name', label: 'Name', sort: 'text' },
           {
             key: 'status',
             label: 'Status',
             value: (h) => dateStatus(h.date) ?? '',
+            sort: 'text',
             render: (h) => {
               const status = dateStatus(h.date);
               if (!status) return null;
               return <StatusBadge variant={STATUS_VARIANT[status]} label={STATUS_LABEL[status]} />;
             },
           },
-          { key: 'description', label: 'Description', render: (h) => <span className="text-muted-foreground">{h.description || '—'}</span> },
+          { key: 'description', label: 'Description', sort: 'text', render: (h) => <span className="text-muted-foreground">{h.description || '—'}</span> },
           {
             key: 'actions', label: '', searchable: false,
             render: (h) => (
@@ -160,7 +188,12 @@ export default function AdminHolidays() {
             )
           }
         ]}
-        rows={sortedHolidays}
+        rows={holidays}
+        filters={filters}
+        // Newest first: the next holiday and the ones just gone are what an
+        // operator is usually looking for, not January of whichever year the
+        // list starts in.
+        defaultSort={{ key: 'date', direction: 'desc' }}
         // Past holidays stay listed and editable, just visually receded.
         rowClassName={(h) => (dateStatus(h.date) === 'passed' ? 'opacity-40' : '')}
         searchPlaceholder="Search holidays…"
@@ -176,11 +209,19 @@ export default function AdminHolidays() {
           ].map(({ key, label, type }) => (
             <Field key={key}>
               <FieldLabel>{label}</FieldLabel>
-              <Input
-                type={type}
-                value={form[key as keyof typeof form]}
-                onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
-              />
+              {type === 'date' ? (
+                <DatePicker
+                  label={label}
+                  value={form.date}
+                  onChange={date => setForm(f => ({ ...f, date }))}
+                />
+              ) : (
+                <Input
+                  type={type}
+                  value={form[key as keyof typeof form]}
+                  onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
+                />
+              )}
             </Field>
           ))}
           <div className="flex justify-end gap-2 pt-2">
@@ -198,11 +239,19 @@ export default function AdminHolidays() {
           ].map(({ key, label, type }) => (
             <Field key={key}>
               <FieldLabel>{label}</FieldLabel>
-              <Input
-                type={type}
-                value={form[key as keyof typeof form]}
-                onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
-              />
+              {type === 'date' ? (
+                <DatePicker
+                  label={label}
+                  value={form.date}
+                  onChange={date => setForm(f => ({ ...f, date }))}
+                />
+              ) : (
+                <Input
+                  type={type}
+                  value={form[key as keyof typeof form]}
+                  onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
+                />
+              )}
             </Field>
           ))}
           <div className="flex justify-end gap-2 pt-2">

@@ -99,8 +99,8 @@ Middleware in `src/routes/admin.js`:
 which returns the user, `isSuperAdmin`, and the list of orgs they
 own/administer. `activeOrgId` is **in-memory React state** that defaults to the
 first organization in that list — it is **not** persisted, so it resets to the
-default on a full page reload. The **org switcher** dropdown in the top bar
-(`AdminTopBar`) calls `setActiveOrgId(...)`; every org-scoped page re-fetches
+default on a full page reload. The **org switcher** in the menu at the bottom of the
+sidebar (`AdminSidebar`) calls `setActiveOrgId(...)`; every org-scoped page re-fetches
 when `activeOrgId` changes.
 
 > A super admin with no `OWNER`/`ADMIN` memberships of their own has
@@ -840,10 +840,13 @@ the panel filters these out of its lists.
 
 ## Shared frontend components (`web/src/components/admin/`)
 
-- **`AdminLayout`** — auth guard + sidebar/top-bar shell.
-- **`AdminSidebar`** — role-filtered nav (Organizations only for super admins).
-- **`AdminTopBar`** — org switcher dropdown (with role badges) + username +
-  logout.
+- **`AdminLayout`**: auth guard + sidebar shell. There is no top bar: each
+  page's `PageHeader` (icon, title, actions) is the top row.
+- **`AdminSidebar`**: the sidebar toggle in its header, the role-filtered nav
+  (Organizations only for super admins), and a footer menu holding the org
+  switcher (with role badges), the signed-in user (Slack picture, name, email),
+  the light / system / dark theme choice and Log out.
+- **`DatePicker`**: a single-day field (`value`/`onChange` as `YYYY-MM-DD`, `label`): a button that opens a calendar. Used by the Holidays dialogs. Date ranges use `ui/date-range-picker`.
 - **`DataTable`** — generic table; `columns`
   (`{ key, label, render?, value?, searchable? }`), `rows` (each needs `id`),
   optional `onRowClick`, `emptyMessage`, `searchPlaceholder`, `rowClassName`.
