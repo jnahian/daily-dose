@@ -138,7 +138,6 @@ active org.
 | Standups      | `/admin/standups`      | MessageSquare   | Org                  |
 | Holidays      | `/admin/holidays`      | CalendarDays    | Org                  |
 | Scheduler     | `/admin/scheduler`     | Clock           | Org                  |
-| Zoho Sync     | `/admin/zoho`          | RefreshCw       | Org                  |
 | Activity      | `/admin/activity`      | Activity        | Org                  |
 | MCP Usage     | `/admin/mcp-usage`     | BarChart3       | Org                  |
 | My Tokens     | `/admin/tokens`        | Key             | Self (current user)  |
@@ -448,11 +447,9 @@ is a live case, not a hypothetical.
     where `TZ !== UTC` and — because the upsert key is `(organization_id, date)` —
     silently overwrite the neighbouring day's holiday. No `TZ` is pinned in
     deployment config, so don't assume the host clock is UTC.
-  - Imported rows are tagged `source: MANUAL` and have any `externalId` cleared,
-    even though the file came out of Zoho: the upload is a manual action. The
-    nightly Zoho sync (`zohoSyncService`) remains authoritative and will re-tag a
-    date `ZOHO` if its API still returns it. Use the import when an org has no
-    Zoho API credentials configured, or to backfill ahead of the first sync.
+  - Imported rows are tagged `source: MANUAL` and have any `externalId` cleared.
+    Rows still tagged `ZOHO` were created by the Zoho People API sync, which has
+    been removed; importing over one turns it into a manual row.
   - **Accepted risk:** the npm-published `xlsx@0.18.5` has open high-severity
     advisories (prototype pollution / ReDoS) with no newer npm release available,
     and it is effectively the only Node option for legacy binary `.xls`. Because
@@ -482,85 +479,6 @@ The badges reflect whether the in-memory job is currently registered in
 key is `posting-<teamId>`. An "inactive" badge means no live job is registered
 for that team (e.g. after a restart before re-scheduling, or invalid stored
 times).
-
-### Zoho Sync (`/admin/zoho`)
-
-Operator view of the org's Zoho People integration — the same surface the
-`/dd-zoho-*` slash commands expose, and gated at the same tier
-(`verifyOrgAccess`: org `OWNER`/`ADMIN`, or super admin). All data is loaded in
-one `GET /zoho?orgId=` call and the page refetches after every mutation.
-
-> Connecting an org in the first place — Zoho-side permissions, the Self Client
-> app, the grant-token exchange — is covered in
-> [`zoho-setup.md`](./zoho-setup.md), including a troubleshooting table for the
-> errors this page surfaces.
-
-Three sections:
-
-1. **Integration** — `enabled` state and data center from `ZohoCredential`.
-   The route selects only `{ enabled, dataCenter }`; the refresh and
-   access tokens are never sent to the browser. When no credential row exists
-   the page says so and points at `npm run zoho:auth-setup` — **credential
-   setup is deliberately not exposed in the panel**, since the Zoho grant token
-   is a one-time secret and the CLI flow already handles it.
-2. **Last run** — the most recent `ZohoSyncRun` per type. Queried as one
-   `findFirst` per type rather than one capped list, so a burst of runs of one
-   type can't push the other out of the window and make it read as "never
-   synced" (same reasoning as `/dd-zoho-sync-status`).
-   - `run.error` is a raw thrown message and is **never** returned to the
-     client, per `errorHelper`'s policy — a failed run renders as "check the
-     server logs" and the API sends only `failed: true`.
-   - `serializeSyncRun` computes a `warning` for the two misconfiguration
-     shapes that otherwise look like an idle night: synced 0 with
-     `skippedUnmapped > 0` (employee IDs aren't mapped) and synced 0 with
-     `skippedInvalid > 0` (the org's Zoho response uses different field names).
-3. **Employee mappings** — `ZohoUserMapping` rows with add/remove via modal.
-   The picker is a **dropdown of the org's members** (`GET /members?orgId=`),
-   not a free-text Slack ID field, and `POST /zoho/mappings` enforces the same
-   thing server-side: the user must already exist (404, same wording as
-   `POST /members`) and be an active `OrganizationMember` (400).
-   - That guard is load-bearing, not defensive padding. `mapMember()` goes
-     through `userService.findOrCreateUser()`, which **creates** a `User` for an
-     unknown Slack ID, and `fetchSlackUserData()` swallows a failed
-     `users.info` lookup — so without it a typo would silently mint an empty
-     orphan `User` and return 200. The Slack command can't hit this because its
-     ID comes from a resolved mention.
-   - Creation still goes through `zohoMappingService`, so the panel inherits
-     its validation (an employee ID already mapped to someone else is rejected,
-     including the `P2002` race path). `zohoEmployeeId` is a string end to end —
-     Zoho IDs overflow JS's safe integer range. `UserFacingError` maps to `400`
-     with its message; anything else is a `500` with a generic body.
-   - Deletion is a `delete` by primary key after the org check, **not**
-     `unmapMember()` — the row is already fetched and authorized, so the
-     service's `slackUserId` re-lookup and `(org, user)` `deleteMany` would add
-     two queries to re-prove it.
-
-**Sync now** posts to `POST /zoho/sync` with `type: 'ALL'` and runs the same
-functions the nightly cron calls. It is **synchronous** — it calls Zoho and
-upserts before responding, so the operator sees real counts instead of a
-fire-and-forget "started". Expect seconds, not milliseconds.
-
-Each type is caught **separately**, the way `syncAllOrganizations` does it, so a
-holiday failure can't erase a leave sync that already landed:
-
-- At least one type succeeded → `200` with `{ HOLIDAY?, LEAVE?, errors }`,
-  where `errors` maps the failed type to its message (`{}` when all succeeded).
-  The page reports the counts and the failure together.
-- Every requested type failed → `400` if all failures were `ZohoAuthError` /
-  `ZohoApiError` (actionable setup detail: missing credential, revoked refresh
-  token, insufficient Zoho permissions), `500` otherwise. Either way the sync
-  has already recorded a `FAILED` `ZohoSyncRun` before rethrowing.
-
-Note the cron's `noOverlap` guard does not cover manual runs.
-
-> **Known ceiling:** the request is long-lived by design — two sequential Zoho
-> calls at a 15s timeout each, plus one upsert per record — and neither the
-> route nor the fetch sets an overall deadline. A large org behind a proxy can
-> exceed an Nginx/Cloudflare read timeout, in which case the browser sees a
-> failed request while the sync **keeps running server-side** and still writes
-> its `ZohoSyncRun`. Reload the page to see the real outcome rather than
-> re-running. If this becomes routine, the fix is to make the route
-> fire-and-forget and have the page poll `GET /zoho`.
 
 ### Activity (`/admin/activity`)
 
@@ -647,10 +565,6 @@ super admin, or `OWNER`/`ADMIN` of the target org.
 | GET    | `/standups/:teamId/:date`              | org             | Individual responses                                  |
 | GET    | `/scheduler?orgId=`                    | org             | Per-team cron job status                              |
 | GET    | `/stats/charts?orgId=&days=`           | org             | Dashboard time series (window clamped 7–90); below    |
-| GET    | `/zoho?orgId=`                         | org             | Credential state, latest run per type, mappings       |
-| POST   | `/zoho/mappings`                       | org             | Map a Slack user to a Zoho employee ID                |
-| DELETE | `/zoho/mappings/:id`                   | org             | Remove a mapping                                      |
-| POST   | `/zoho/sync`                           | org             | Run the Zoho sync on demand (`HOLIDAY`/`LEAVE`/`ALL`) |
 | GET    | `/activity?orgId=&limit=`              | org             | Recent submissions (max 200)                          |
 | GET    | `/tokens`                              | auth            | List caller's own MCP tokens (no secrets)             |
 | POST   | `/tokens`                              | auth            | Mint caller's MCP token (raw value once)              |
@@ -709,12 +623,6 @@ so past days are measured against the current roster.
       "count": 1,
       "names": ["eve"],
     },
-    {
-      "type": "zoho_sync",
-      "syncType": "HOLIDAY",
-      "status": "FAILED",
-      "message": "The last holiday sync failed.",
-    },
     { "type": "team_no_members", "teamId": "…", "teamName": "Delta" },
     {
       "type": "team_time_order",
@@ -745,10 +653,6 @@ Attention rules:
 - `not_submitted`: one per active team, only on a working day, with at least one
   expected member outstanding, and only once the team's local time has reached
   its `standupTime`.
-- `zoho_sync`: the latest run per sync type (`HOLIDAY`, `LEAVE`) when it failed
-  (`status: "FAILED"`, a fixed message) or carries the "nothing synced" warning
-  from `serializeSyncRun` (`status: "WARNING"`). The raw `run.error` is never
-  sent. Omitted when the org has no Zoho credential.
 - `team_no_members`: an active team with no active members.
 - `team_time_order`: an active team whose `standupTime` is not before its
   `postingTime`.

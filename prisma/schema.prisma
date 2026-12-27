@@ -25,9 +25,6 @@ model Organization {
   leaves               Leave[]
   members              OrganizationMember[]
   teams                Team[]
-  zohoCredential       ZohoCredential?
-  zohoUserMappings     ZohoUserMapping[]
-  zohoSyncRuns         ZohoSyncRun[]
 
   @@map("organizations")
 }
@@ -78,7 +75,6 @@ model User {
   standupResponses StandupResponse[]
   super_admins     super_admins?
   teams            TeamMember[]
-  zohoUserMappings ZohoUserMapping[]
 
   @@map("users")
 }
@@ -129,9 +125,9 @@ model Leave {
   deletedAt      DateTime?     @map("deleted_at")
   source         LeaveSource   @default(MANUAL)
   externalId     String?       @map("external_id")
-  // Only set for ZOHO-sourced rows (the org whose sync created them) — scopes
-  // the idempotency key below so two Zoho tenants can never collide on the
-  // same externalId. Manual leaves have no org concept today and leave this
+  // Only set for ZOHO-sourced rows, left by the retired Zoho People sync (the
+  // org whose sync created them): scopes the idempotency key below so two
+  // Zoho tenants could never collide on the same externalId. Manual leaves have no org concept today and leave this
   // null; Postgres treats each NULL as distinct, so that doesn't collide
   // with anything either.
   organizationId String?       @map("organization_id")
@@ -195,59 +191,6 @@ model Holiday {
   @@index([date])
   @@index([organization_id])
   @@map("holidays")
-}
-
-model ZohoCredential {
-  id                   String       @id @default(uuid())
-  organizationId       String       @unique @map("organization_id")
-  dataCenter           String       @map("data_center")
-  refreshToken         String       @map("refresh_token")
-  accessToken          String?      @map("access_token")
-  accessTokenExpiresAt DateTime?    @map("access_token_expires_at")
-  enabled              Boolean      @default(true)
-  createdAt            DateTime     @default(now()) @map("created_at")
-  updatedAt            DateTime     @updatedAt @map("updated_at")
-  organization         Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-
-  @@map("zoho_credentials")
-}
-
-model ZohoUserMapping {
-  id             String       @id @default(uuid())
-  organizationId String       @map("organization_id")
-  userId         String       @map("user_id")
-  zohoEmployeeId String       @map("zoho_employee_id")
-  createdAt      DateTime     @default(now()) @map("created_at")
-  updatedAt      DateTime     @updatedAt @map("updated_at")
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([organizationId, userId])
-  @@unique([organizationId, zohoEmployeeId])
-  @@index([userId])
-  @@map("zoho_user_mappings")
-}
-
-model ZohoSyncRun {
-  id             String         @id @default(uuid())
-  organizationId String         @map("organization_id")
-  syncType       ZohoSyncType   @map("sync_type")
-  status         ZohoSyncStatus
-  recordsSynced  Int            @default(0) @map("records_synced")
-  // Skip counters. Without these a misconfigured integration (wrong employee
-  // IDs, renamed Zoho response fields) records status=SUCCESS with
-  // recordsSynced=0 — indistinguishable from "nothing to sync". Surfaced by
-  // /dd-zoho-sync-status.
-  skippedUnmapped    Int        @default(0) @map("skipped_unmapped")
-  skippedNotApproved Int        @default(0) @map("skipped_not_approved")
-  skippedInvalid     Int        @default(0) @map("skipped_invalid")
-  error          String?
-  startedAt      DateTime       @default(now()) @map("started_at")
-  completedAt    DateTime?      @map("completed_at")
-  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-
-  @@index([organizationId, syncType, startedAt])
-  @@map("zoho_sync_runs")
 }
 
 model sessions {
@@ -399,14 +342,4 @@ enum LeaveSource {
 enum HolidaySource {
   MANUAL
   ZOHO
-}
-
-enum ZohoSyncType {
-  HOLIDAY
-  LEAVE
-}
-
-enum ZohoSyncStatus {
-  SUCCESS
-  FAILED
 }

@@ -28,8 +28,6 @@
     "team:migrate-members": "node scripts/migrateTeamMembers.js",
     "channels:backfill": "node scripts/backfillOrgChannels.js",
     "debug:scheduler": "node scripts/debugScheduler.js",
-    "zoho:auth-setup": "node scripts/zohoAuthSetup.js",
-    "zoho:sync": "node scripts/zohoSyncNow.js",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "test": "jest",
