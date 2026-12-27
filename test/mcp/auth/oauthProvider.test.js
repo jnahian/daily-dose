@@ -149,13 +149,14 @@ describe("oauthProvider", () => {
         client_id: "c1",
         scope: "mcp",
         resource: "https://x/mcp",
-        access_token_expires_at: new Date(2000000000000),
       },
       user: { id: "u1", slackUserId: "U1" },
+      expiresAt: new Date(2000000000000),
     });
     const info = await provider.verifyAccessToken("mcat_a");
     expect(info.clientId).toBe("c1");
     expect(info.scopes).toEqual(["mcp"]);
+    expect(info.expiresAt).toBe(2000000000);
     expect(info.extra.user.id).toBe("u1");
   });
 

@@ -21,51 +21,44 @@ function refreshExpiry() {
   return new Date(Date.now() + REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000);
 }
 
-// The access token is derived from the refresh token and the expiry, not
-// random, so a refresh can hand the current token out again without storing it.
-function deriveAccessToken(rawRefresh, expiresAt) {
-  return (
-    ACCESS_PREFIX +
-    crypto
-      .createHmac("sha256", rawRefresh)
-      .update(String(expiresAt.getTime()))
-      .digest("hex")
-  );
-}
-
 async function mintGrant({ userId, clientId, scope = null, resource = null }) {
+  const accessToken = randomToken(ACCESS_PREFIX);
   const refreshToken = randomToken(REFRESH_PREFIX);
-  const expiresAt = accessExpiry();
-  const accessToken = deriveAccessToken(refreshToken, expiresAt);
   await prisma.oauth_tokens.create({
     data: {
       client_id: clientId,
       user_id: userId,
-      access_token_hash: hashToken(accessToken),
       refresh_token_hash: hashToken(refreshToken),
       scope,
       resource,
-      access_token_expires_at: expiresAt,
       refresh_token_expires_at: refreshExpiry(),
+      access_tokens: {
+        create: {
+          token_hash: hashToken(accessToken),
+          expires_at: accessExpiry(),
+        },
+      },
     },
   });
   return { accessToken, refreshToken, expiresIn: ACCESS_TTL_SECONDS };
 }
 
+// `row` is the grant (the oauth_tokens row) the access token belongs to.
 async function verifyAccessToken(raw) {
   if (!raw || !raw.startsWith(ACCESS_PREFIX)) return null;
-  const row = await prisma.oauth_tokens.findUnique({
-    where: { access_token_hash: hashToken(raw) },
-    include: { user: true },
+  const token = await prisma.oauth_access_tokens.findUnique({
+    where: { token_hash: hashToken(raw) },
+    include: { grant: { include: { user: true } } },
   });
+  const row = token?.grant;
   if (!row || !row.user) return null;
   if (row.revoked_at) return null;
-  if (row.access_token_expires_at <= new Date()) return null;
+  if (token.expires_at <= new Date()) return null;
   await prisma.oauth_tokens.update({
     where: { id: row.id },
     data: { last_used_at: new Date() },
   });
-  return { row, user: row.user };
+  return { row, user: row.user, expiresAt: token.expires_at };
 }
 
 // The refresh token is deliberately NOT rotated: it stays valid until it is
@@ -73,11 +66,9 @@ async function verifyAccessToken(raw) {
 // response fatal (the client was left holding a dead token and had to sign in
 // again).
 //
-// A grant stores one access token, and sessions of the same client share the
-// grant. So while the current access token has more than half its life left, a
-// refresh returns that same token instead of replacing it: a second session
-// (or a retry after a lost response) gets the token the first one already
-// holds, and they stop invalidating each other.
+// Each refresh ADDS an access token to the grant and leaves the others alone
+// until they expire, so parallel sessions of one client never invalidate each
+// other's token.
 async function refreshAccessToken(raw, clientId) {
   if (!raw || !raw.startsWith(REFRESH_PREFIX)) {
     throw new Error("invalid refresh token");
@@ -91,38 +82,39 @@ async function refreshAccessToken(raw, clientId) {
   }
   if (row.client_id !== clientId) throw new Error("client mismatch");
 
-  const data = {
-    refresh_token_expires_at: refreshExpiry(),
-    last_used_at: new Date(),
-  };
-  let expiresAt = row.access_token_expires_at;
-  let accessToken = deriveAccessToken(raw, expiresAt);
-  const remainingMs = expiresAt.getTime() - Date.now();
-  // The hash check covers grants whose access token predates derivation.
-  const reuse =
-    remainingMs > (ACCESS_TTL_SECONDS * 1000) / 2 &&
-    hashToken(accessToken) === row.access_token_hash;
-  if (!reuse) {
-    expiresAt = accessExpiry();
-    accessToken = deriveAccessToken(raw, expiresAt);
-    data.access_token_hash = hashToken(accessToken);
-    data.access_token_expires_at = expiresAt;
-  }
-  await prisma.oauth_tokens.update({ where: { id: row.id }, data });
+  const accessToken = randomToken(ACCESS_PREFIX);
+  await prisma.oauth_tokens.update({
+    where: { id: row.id },
+    data: {
+      refresh_token_expires_at: refreshExpiry(),
+      last_used_at: new Date(),
+      access_tokens: {
+        deleteMany: { expires_at: { lte: new Date() } },
+        create: {
+          token_hash: hashToken(accessToken),
+          expires_at: accessExpiry(),
+        },
+      },
+    },
+  });
   return {
     accessToken,
     refreshToken: raw,
-    expiresIn: reuse ? Math.floor(remainingMs / 1000) : ACCESS_TTL_SECONDS,
+    expiresIn: ACCESS_TTL_SECONDS,
     scope: row.scope,
     resource: row.resource,
   };
 }
 
+// Revoking either token revokes the whole grant.
 async function revokeRawToken(raw) {
   const h = hashToken(raw);
   return prisma.oauth_tokens.updateMany({
     where: {
-      OR: [{ access_token_hash: h }, { refresh_token_hash: h }],
+      OR: [
+        { access_tokens: { some: { token_hash: h } } },
+        { refresh_token_hash: h },
+      ],
       revoked_at: null,
     },
     data: { revoked_at: new Date() },
