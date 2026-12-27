@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-28
+
 ### Added
 
 - **Every member can sign in to the panel and see their own teams, standups and leaves.** `GET /api/admin/auth/callback` no longer rejects a user who is neither a super admin nor an org `OWNER`/`ADMIN` (`?error=not_authorized` is gone): any registered `User` gets an `admin_session`. New self-service routes in `src/routes/admin.js`, gated by `requireAuth` only and scoped to `req.adminUser`: `GET /my/teams` (active memberships of active, approved teams, across orgs), `GET /my/standups?startDate=&endDate=` and `GET /my/leaves`. Every other route already checked `verifyOrgAccess` or `requireSuperAdmin`, so a member's session reaches nothing else. Frontend: new `web/src/pages/admin/MyOverview.tsx` at `/admin/my` (nav item "My Overview"); `AdminAuthContext` exposes `isAdmin` (super admin, or at least one administered org); `AdminOnly` in `AdminLayout.tsx` wraps the admin pages in `App.tsx` and redirects a plain member to `/admin/my`; `AdminSidebar` shows a member only My Overview and My Tokens; the login page copy no longer says admins only. Read-only: leaves are still set in Slack. Covered by `test/routes/adminMemberAccess.test.js`. Needs a full release (backend change).
@@ -882,7 +884,8 @@ which 1.18.3 reversed.
    - Push to remote
    - Trigger automated deployment
 
-[Unreleased]: https://github.com/jnahian/daily-dose/compare/v1.18.5...HEAD
+[Unreleased]: https://github.com/jnahian/daily-dose/compare/v1.19.0...HEAD
+[1.19.0]: https://github.com/jnahian/daily-dose/compare/v1.18.5...v1.19.0
 [1.18.5]: https://github.com/jnahian/daily-dose/compare/v1.18.4...v1.18.5
 [1.18.4]: https://github.com/jnahian/daily-dose/compare/v1.18.3...v1.18.4
 [1.18.3]: https://github.com/jnahian/daily-dose/compare/v1.18.2...v1.18.3

@@ -1,9 +1,39 @@
 {
   "versions": [
     {
+      "version": "1.19.0",
+      "date": "2026-12-28",
+      "isLatest": true,
+      "changes": [
+        {
+          "type": "added",
+          "title": "See your standups, teams and leaves on the web",
+          "items": [
+            "Sign in with Slack from the new Login link on the Daily Dose site to see your teams, your leaves and your standup history in one place.",
+            "Pick any date range to look back at what you wrote.",
+            "Organization admins can open any member's standup history from the Members page."
+          ]
+        },
+        {
+          "type": "added",
+          "title": "Release notes in your DMs",
+          "items": [
+            "When Daily Dose ships something new for you, the bot now sends you a short direct message about it."
+          ]
+        },
+        {
+          "type": "removed",
+          "title": "Zoho People sync",
+          "items": [
+            "The Zoho People leave and holiday sync and its /dd-zoho-* commands have been removed. Leave and holidays set in Daily Dose keep working as before."
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.18.5",
       "date": "2026-12-27",
-      "isLatest": true,
+      "isLatest": false,
       "changes": [
         {
           "type": "fixed",
