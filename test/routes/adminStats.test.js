@@ -27,8 +27,6 @@ jest.mock("../../src/config/prisma", () => ({
   holiday: { findMany: jest.fn() },
   standupResponse: { findMany: jest.fn(), count: jest.fn() },
   standupPost: { findMany: jest.fn() },
-  zohoCredential: { findUnique: jest.fn() },
-  zohoSyncRun: { findFirst: jest.fn() },
   $queryRaw: jest.fn(),
 }));
 
@@ -188,8 +186,6 @@ const BLOCKERS = [
   },
 ];
 
-const RAW_ERROR = "PrismaClientKnownRequestError: db.internal:5432 refused";
-
 function asOrgAdmin() {
   prisma.super_admins.findUnique.mockResolvedValue(null);
   prisma.organizationMember.findFirst.mockResolvedValue({
@@ -250,19 +246,6 @@ beforeEach(() => {
     { teamId: "t-beta", standupDate: day("2026-07-28") },
     { teamId: "t-alpha", standupDate: day("2026-07-28") }, // yesterday's post
   ]);
-  prisma.zohoCredential.findUnique.mockResolvedValue({ id: "zc1" });
-  prisma.zohoSyncRun.findFirst.mockImplementation(({ where }) =>
-    Promise.resolve(
-      where.syncType === "HOLIDAY"
-        ? { status: "FAILED", recordsSynced: 0, error: RAW_ERROR }
-        : {
-            status: "SUCCESS",
-            recordsSynced: 0,
-            skippedUnmapped: 3,
-            skippedInvalid: 0,
-          }
-    )
-  );
 });
 
 describe("GET /stats?orgId= (org dashboard)", () => {
@@ -405,18 +388,6 @@ describe("GET /stats?orgId= (org dashboard)", () => {
         count: 1,
         names: ["eve"],
       },
-      {
-        type: "zoho_sync",
-        syncType: "HOLIDAY",
-        status: "FAILED",
-        message: "The last holiday sync failed.",
-      },
-      {
-        type: "zoho_sync",
-        syncType: "LEAVE",
-        status: "WARNING",
-        message: expect.stringContaining("unmapped employee"),
-      },
       { type: "team_no_members", teamId: "t-delta", teamName: "Delta" },
       {
         type: "team_time_order",
@@ -443,22 +414,6 @@ describe("GET /stats?orgId= (org dashboard)", () => {
     const at = await callRoute(`/stats?orgId=${ORG_ID}`);
 
     expect(at.body.attention.map((a) => a.type)).toContain("not_submitted");
-  });
-
-  it("never sends the raw Zoho run error", async () => {
-    const { body } = await callRoute(`/stats?orgId=${ORG_ID}`);
-
-    expect(JSON.stringify(body)).not.toContain("PrismaClient");
-    expect(JSON.stringify(body)).not.toContain("db.internal");
-  });
-
-  it("omits zoho_sync when the org has no Zoho credential", async () => {
-    prisma.zohoCredential.findUnique.mockResolvedValue(null);
-
-    const { body } = await callRoute(`/stats?orgId=${ORG_ID}`);
-
-    expect(body.attention.map((a) => a.type)).not.toContain("zoho_sync");
-    expect(prisma.zohoSyncRun.findFirst).not.toHaveBeenCalled();
   });
 
   it("returns recent blockers, capped at 20 and scoped to live teams", async () => {

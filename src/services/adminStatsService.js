@@ -26,7 +26,6 @@ dayjs.extend(utc);
 dayjs.extend(timezone);
 
 const DAY = "YYYY-MM-DD";
-const ZOHO_SYNC_TYPES = ["HOLIDAY", "LEAVE"];
 
 // @db.Date columns hold a calendar day at UTC midnight.
 const dbDate = (day) => dayjs.utc(day).toDate();
@@ -168,53 +167,7 @@ function completion({ today, roster, responses }, fromOffset, toOffset) {
   return percent(submitted, expected);
 }
 
-// Latest run per sync type that failed or synced nothing. Only the fact of a
-// failure is reported: `run.error` is a raw thrown message and never leaves the
-// server (see serializeSyncRun in routes/admin.js, which is passed in because
-// it lives with the Zoho routes).
-async function zohoAttention(orgId, serializeSyncRun) {
-  const credential = await prisma.zohoCredential.findUnique({
-    where: { organizationId: orgId },
-    select: { id: true },
-  });
-  if (!credential) return [];
-
-  const runs = await Promise.all(
-    ZOHO_SYNC_TYPES.map((syncType) =>
-      prisma.zohoSyncRun.findFirst({
-        where: { organizationId: orgId, syncType },
-        orderBy: { startedAt: "desc" },
-      })
-    )
-  );
-
-  const items = [];
-  ZOHO_SYNC_TYPES.forEach((syncType, i) => {
-    const run = serializeSyncRun(runs[i]);
-    if (run?.failed) {
-      items.push({
-        type: "zoho_sync",
-        syncType,
-        status: "FAILED",
-        message: `The last ${syncType.toLowerCase()} sync failed.`,
-      });
-    } else if (run?.warning) {
-      items.push({
-        type: "zoho_sync",
-        syncType,
-        status: "WARNING",
-        message: run.warning,
-      });
-    }
-  });
-  return items;
-}
-
-/**
- * Org dashboard: counts, today's submissions per team, what needs attention,
- * the 7 day trend and recent blockers.
- */
-async function getOrgStats(orgId, serializeSyncRun) {
+async function getOrgStats(orgId) {
   const [org, teams, teamCount, memberCount, pendingTeamCount] =
     await Promise.all([
       prisma.organization.findUnique({
@@ -249,47 +202,45 @@ async function getOrgStats(orgId, serializeSyncRun) {
   const teamIds = teams.map((t) => t.id);
   const todays = [...today.values()].sort();
 
-  const [statusByTeam, trendWindow, posts, blockerRows, zohoItems] =
-    await Promise.all([
-      teamService.getMembersWithStatusByTeam(teams, organization),
-      loadTrendWindow(
-        organization,
-        teams.filter((t) => t.isActive)
-      ),
-      teamIds.length === 0
-        ? []
-        : prisma.standupPost.findMany({
-            where: {
-              teamId: { in: teamIds },
-              deletedAt: null,
-              standupDate: {
-                gte: dbDate(todays[0]),
-                lte: dbDate(todays[todays.length - 1]),
-              },
+  const [statusByTeam, trendWindow, posts, blockerRows] = await Promise.all([
+    teamService.getMembersWithStatusByTeam(teams, organization),
+    loadTrendWindow(
+      organization,
+      teams.filter((t) => t.isActive)
+    ),
+    teamIds.length === 0
+      ? []
+      : prisma.standupPost.findMany({
+          where: {
+            teamId: { in: teamIds },
+            deletedAt: null,
+            standupDate: {
+              gte: dbDate(todays[0]),
+              lte: dbDate(todays[todays.length - 1]),
             },
-            select: { teamId: true, standupDate: true },
-          }),
-      prisma.standupResponse.findMany({
-        where: {
-          hasBlockers: true,
-          deletedAt: null,
-          team: { organizationId: orgId, deletedAt: null },
-          standupDate: { gte: dbDate(addDays(dayjs.utc().format(DAY), -6)) },
-        },
-        orderBy: [{ standupDate: "desc" }, { submittedAt: "desc" }],
-        take: 20,
-        select: {
-          id: true,
-          teamId: true,
-          standupDate: true,
-          blockers: true,
-          isLate: true,
-          team: { select: { name: true } },
-          user: { select: { name: true, username: true, slackUserId: true } },
-        },
-      }),
-      zohoAttention(orgId, serializeSyncRun),
-    ]);
+          },
+          select: { teamId: true, standupDate: true },
+        }),
+    prisma.standupResponse.findMany({
+      where: {
+        hasBlockers: true,
+        deletedAt: null,
+        team: { organizationId: orgId, deletedAt: null },
+        standupDate: { gte: dbDate(addDays(dayjs.utc().format(DAY), -6)) },
+      },
+      orderBy: [{ standupDate: "desc" }, { submittedAt: "desc" }],
+      take: 20,
+      select: {
+        id: true,
+        teamId: true,
+        standupDate: true,
+        blockers: true,
+        isLate: true,
+        team: { select: { name: true } },
+        user: { select: { name: true, username: true, slackUserId: true } },
+      },
+    }),
+  ]);
 
   const posted = new Set(
     posts.map((p) => `${p.teamId}|${toIsoDate(p.standupDate)}`)
@@ -393,7 +344,6 @@ async function getOrgStats(orgId, serializeSyncRun) {
         ? [{ type: "pending_approvals", count: pendingTeamCount }]
         : []),
       ...notSubmittedItems,
-      ...zohoItems,
       ...noMemberItems,
       ...timeOrderItems,
     ],

@@ -19,12 +19,7 @@ describe("command registration: mention commands skip stripFormatting", () => {
     setupCommands(app);
   });
 
-  it.each([
-    "/dd-standup-post",
-    "/dd-standup-preview",
-    "/dd-zoho-map-member",
-    "/dd-zoho-unmap-member",
-  ])(
+  it.each(["/dd-standup-post", "/dd-standup-preview"])(
     "%s is registered with only a handler (no stripFormatting middleware)",
     (cmd) => {
       expect(registrations[cmd]).toBeDefined();

@@ -16,8 +16,6 @@ const { escapeSlackText } = require("../utils/messageHelper");
 const { createSession } = require("../utils/sessionHelper");
 const multer = require("multer");
 const holidayImportService = require("../services/holidayImportService");
-const zohoMappingService = require("../services/zoho/zohoMappingService");
-const zohoSyncService = require("../services/zoho/zohoSyncService");
 
 const holidayImportUpload = multer({
   storage: multer.memoryStorage(),
@@ -74,41 +72,6 @@ async function requireSuperAdmin(req, res, next) {
     console.error("requireSuperAdmin error:", err.message);
     res.status(500).json({ error: "Internal server error" });
   }
-}
-
-// Helper: shape a ZohoSyncRun for the admin UI. `run.error` is a raw thrown
-// message (possibly from Prisma) — per errorHelper's policy it is never sent
-// to the client, only the fact that the run failed. The `warning` field
-// mirrors /dd-zoho-sync-status: a run that synced nothing *and* skipped
-// records is a misconfiguration, not an idle night, and saying so is the
-// difference between a useful page and a row of zeroes.
-function serializeSyncRun(run) {
-  if (!run) return null;
-
-  let warning = null;
-  if (run.status === "SUCCESS" && run.recordsSynced === 0) {
-    if (run.skippedUnmapped > 0) {
-      warning =
-        "Nothing synced — every record belonged to an unmapped employee. " +
-        "Check the mappings below against the employee IDs Zoho returns.";
-    } else if (run.skippedInvalid > 0) {
-      warning =
-        "Nothing synced — no record could be read. The Zoho response field " +
-        "names likely differ for this organization.";
-    }
-  }
-
-  return {
-    status: run.status,
-    recordsSynced: run.recordsSynced,
-    skippedUnmapped: run.skippedUnmapped,
-    skippedNotApproved: run.skippedNotApproved,
-    skippedInvalid: run.skippedInvalid,
-    failed: run.status === "FAILED",
-    startedAt: run.startedAt,
-    completedAt: run.completedAt,
-    warning,
-  };
 }
 
 // Helper: verify caller has access to the given orgId (super admin or org OWNER/ADMIN)
@@ -550,7 +513,7 @@ router.get("/stats", requireAuth, async (req, res) => {
     }
     const allowed = await verifyOrgAccess(req, res, orgId);
     if (!allowed) return;
-    res.json(await adminStatsService.getOrgStats(orgId, serializeSyncRun));
+    res.json(await adminStatsService.getOrgStats(orgId));
   } catch (err) {
     console.error("GET /stats error:", err.message);
     res.status(500).json({ error: "Internal server error" });
@@ -1480,10 +1443,8 @@ router.post("/holidays/import", requireAuth, async (req, res) => {
       existing.map((h) => holidayImportService.toDateKey(h.date))
     );
 
-    // An imported row is a manual upload even when the file came out of
-    // Zoho, so it's tagged MANUAL and any Zoho externalId is cleared — the
-    // nightly sync stays authoritative and will re-tag ZOHO if it still
-    // returns that date.
+    // An imported row is a manual upload, so it's tagged MANUAL and any
+    // externalId left by the retired Zoho sync is cleared.
     await prisma.$transaction(
       valid.map((v) =>
         prisma.holiday.upsert({
@@ -1658,192 +1619,6 @@ router.get("/scheduler", requireAuth, async (req, res) => {
   } catch (err) {
     console.error("GET /scheduler error:", err.message);
     res.status(500).json({ error: "Internal server error" });
-  }
-});
-
-// ─── Zoho People integration ─────────────────────────────────────────────────
-// Org-scoped, same tier as the /dd-zoho-* slash commands (org OWNER/ADMIN).
-
-// GET /api/admin/zoho?orgId= — credential state, latest run per type, mappings
-router.get("/zoho", requireAuth, async (req, res) => {
-  try {
-    const { orgId } = req.query;
-    const allowed = await verifyOrgAccess(req, res, orgId);
-    if (!allowed) return;
-
-    const credential = await prisma.zohoCredential.findUnique({
-      where: { organizationId: orgId },
-      // Never send refreshToken/accessToken to the browser.
-      select: { enabled: true, dataCenter: true },
-    });
-
-    // One query per type rather than one capped list — a burst of runs of one
-    // type would otherwise push the other out of the window and read as
-    // "never synced". Mirrors /dd-zoho-sync-status.
-    const [holidayRun, leaveRun] = await Promise.all(
-      ["HOLIDAY", "LEAVE"].map((syncType) =>
-        prisma.zohoSyncRun.findFirst({
-          where: { organizationId: orgId, syncType },
-          orderBy: { startedAt: "desc" },
-        })
-      )
-    );
-
-    const mappings = await zohoMappingService.listMappings(orgId);
-
-    res.json({
-      credential,
-      runs: {
-        HOLIDAY: serializeSyncRun(holidayRun),
-        LEAVE: serializeSyncRun(leaveRun),
-      },
-      mappings: mappings.map((m) => ({
-        id: m.id,
-        userId: m.userId,
-        slackUserId: m.user.slackUserId,
-        name: m.user.name || m.user.username || m.user.slackUserId,
-        zohoEmployeeId: m.zohoEmployeeId,
-        createdAt: m.createdAt,
-      })),
-    });
-  } catch (err) {
-    console.error("GET /zoho error:", err.message);
-    res.status(500).json({ error: "Internal server error" });
-  }
-});
-
-// POST /api/admin/zoho/mappings ({ orgId, slackUserId, zohoEmployeeId })
-router.post("/zoho/mappings", requireAuth, async (req, res) => {
-  try {
-    const { orgId, slackUserId, zohoEmployeeId } = req.body;
-    const allowed = await verifyOrgAccess(req, res, orgId);
-    if (!allowed) return;
-
-    if (!slackUserId || typeof slackUserId !== "string") {
-      return res.status(400).json({ error: "A Slack user is required" });
-    }
-
-    // zohoMappingService.mapMember() goes through userService.findOrCreateUser(),
-    // which *creates* a User for an unknown Slack ID — and fetchSlackUserData()
-    // swallows a failed users.info lookup, so a typo would silently mint an
-    // empty orphan User. In Slack that can't happen (the ID comes from a
-    // resolved mention); through a web form it can. Same guard POST /members
-    // uses, plus a membership check: mapping annotates an existing org member,
-    // it is not a way to add one.
-    const user = await prisma.user.findUnique({
-      where: { slackUserId: slackUserId.trim() },
-    });
-    if (!user) {
-      return res
-        .status(404)
-        .json({ error: "User not found. They must sign in to the bot first." });
-    }
-    const membership = await prisma.organizationMember.findUnique({
-      where: {
-        organizationId_userId: { organizationId: orgId, userId: user.id },
-      },
-    });
-    if (!membership || !membership.isActive) {
-      return res.status(400).json({
-        error: "That user is not an active member of this organization",
-      });
-    }
-
-    const mapping = await zohoMappingService.mapMember(
-      orgId,
-      slackUserId.trim(),
-      typeof zohoEmployeeId === "string" ? zohoEmployeeId.trim() : "",
-      slackClient
-    );
-    res.json({ id: mapping.id, zohoEmployeeId: mapping.zohoEmployeeId });
-  } catch (err) {
-    if (err.userFacing) return res.status(400).json({ error: err.message });
-    console.error("POST /zoho/mappings error:", err.message);
-    res.status(500).json({ error: "Internal server error" });
-  }
-});
-
-// DELETE /api/admin/zoho/mappings/:id
-router.delete("/zoho/mappings/:id", requireAuth, async (req, res) => {
-  try {
-    const mapping = await prisma.zohoUserMapping.findUnique({
-      where: { id: req.params.id },
-      select: { id: true, organizationId: true },
-    });
-    if (!mapping) return res.status(404).json({ error: "Not found" });
-    // Authorize against the mapping's own org, never a caller-supplied one.
-    const allowed = await verifyOrgAccess(req, res, mapping.organizationId);
-    if (!allowed) return;
-
-    // Deleted by primary key rather than via zohoMappingService.unmapMember():
-    // the row is already fetched and authorized here, so the service's
-    // slackUserId re-lookup and (org, user) deleteMany would add two queries
-    // and re-validate what we just proved.
-    await prisma.zohoUserMapping.delete({ where: { id: mapping.id } });
-    res.json({ ok: true });
-  } catch (err) {
-    if (err.userFacing) return res.status(400).json({ error: err.message });
-    console.error("DELETE /zoho/mappings/:id error:", err.message);
-    res.status(500).json({ error: "Internal server error" });
-  }
-});
-
-// POST /api/admin/zoho/sync ({ orgId, type: 'HOLIDAY' | 'LEAVE' | 'ALL' })
-// Runs the same sync the nightly cron does, on demand. Synchronous: it calls
-// Zoho and upserts before responding, so the operator sees real counts rather
-// than a fire-and-forget "started". Expect it to take seconds, not ms.
-router.post("/zoho/sync", requireAuth, async (req, res) => {
-  try {
-    const { orgId, type = "ALL" } = req.body;
-    const allowed = await verifyOrgAccess(req, res, orgId);
-    if (!allowed) return;
-
-    if (!["HOLIDAY", "LEAVE", "ALL"].includes(type)) {
-      return res.status(400).json({ error: "Invalid sync type" });
-    }
-
-    const runners = {
-      HOLIDAY: zohoSyncService.syncHolidaysForOrganization,
-      LEAVE: zohoSyncService.syncLeavesForOrganization,
-    };
-    const types = type === "ALL" ? ["HOLIDAY", "LEAVE"] : [type];
-
-    // Caught per type, the way syncAllOrganizations does it: a holiday failure
-    // must not erase a leave sync that already landed. ZohoAuthError /
-    // ZohoApiError carry actionable setup detail (missing credential, revoked
-    // token, insufficient Zoho permissions) and are passed through; anything
-    // else is logged and generalized. Either way the sync already recorded a
-    // FAILED ZohoSyncRun before rethrowing.
-    const results = {};
-    const errors = {};
-    let anyUnexpected = false;
-
-    for (const syncType of types) {
-      try {
-        results[syncType] = await runners[syncType](orgId);
-      } catch (err) {
-        if (err.name === "ZohoAuthError" || err.name === "ZohoApiError") {
-          errors[syncType] = err.message;
-        } else {
-          console.error(`POST /zoho/sync ${syncType} error:`, err.message);
-          errors[syncType] = "Sync failed — check the server logs";
-          anyUnexpected = true;
-        }
-      }
-    }
-
-    // Only a total failure is an error response — a partial run still reports
-    // what actually synced.
-    if (Object.keys(results).length === 0) {
-      return res
-        .status(anyUnexpected ? 500 : 400)
-        .json({ error: Object.values(errors)[0], errors });
-    }
-
-    res.json({ ...results, errors });
-  } catch (err) {
-    console.error("POST /zoho/sync error:", err.message);
-    res.status(500).json({ error: "Sync failed — check the server logs" });
   }
 });
 

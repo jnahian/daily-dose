@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
-import { Check, ChevronsUpDown, Laptop, LogOut, Moon, Sun, LayoutDashboard, Building2, Users, MessageSquare, CalendarDays, Clock, Activity, Key, BarChart3, ClipboardCheck, RefreshCw } from 'lucide-react';
+import { Check, ChevronsUpDown, Laptop, LogOut, Moon, Sun, LayoutDashboard, Building2, Users, MessageSquare, CalendarDays, Clock, Activity, Key, BarChart3, ClipboardCheck } from 'lucide-react';
 import { useAdminAuth, adminLogout } from '../../hooks/useAdminAuth';
 import { useTheme } from '../../context/ThemeContext';
 import { PENDING_TEAMS_CHANGED_EVENT } from '../../utils/adminEvents';
@@ -39,7 +39,6 @@ const navItems = [
   { to: '/admin/standups', icon: MessageSquare, label: 'Standups' },
   { to: '/admin/holidays', icon: CalendarDays, label: 'Holidays' },
   { to: '/admin/scheduler', icon: Clock, label: 'Scheduler' },
-  { to: '/admin/zoho', icon: RefreshCw, label: 'Zoho Sync' },
   { to: '/admin/activity', icon: Activity, label: 'Activity' },
   { to: '/admin/mcp-usage', icon: BarChart3, label: 'MCP Usage' },
   { to: '/admin/tokens', icon: Key, label: 'My Tokens' },

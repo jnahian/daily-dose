@@ -21,7 +21,6 @@ export interface TeamToday {
 export type AttentionItem =
   | { type: 'pending_approvals'; count: number }
   | { type: 'not_submitted'; teamId: string; teamName: string; date: string; count: number; names: string[] }
-  | { type: 'zoho_sync'; syncType: string; status: 'FAILED' | 'WARNING'; message: string }
   | { type: 'team_no_members'; teamId: string; teamName: string }
   | { type: 'team_time_order'; teamId: string; teamName: string; standupTime: string; postingTime: string };
 

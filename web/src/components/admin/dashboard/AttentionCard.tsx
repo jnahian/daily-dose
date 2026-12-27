@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { CircleCheck, ClipboardCheck, Clock, RefreshCw, UserX, Users } from 'lucide-react';
+import { CircleCheck, ClipboardCheck, Clock, UserX, Users } from 'lucide-react';
 import { formatDate } from '../../../utils/adminFormat';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -41,13 +41,6 @@ function describe(item: AttentionItem): Row | null {
         context: item.teamName,
       };
     }
-    case 'zoho_sync':
-      return {
-        icon: <RefreshCw className={item.status === 'FAILED' ? 'text-critical-icon' : 'text-warning-icon'} />,
-        text: `Zoho ${item.syncType} sync ${item.status === 'FAILED' ? 'failed' : 'finished with a warning'}${item.message ? `: ${item.message}` : '.'}`,
-        to: '/admin/zoho',
-        action: 'Open Zoho Sync',
-      };
     case 'team_no_members':
       return {
         icon: <Users className="text-warning-icon" />,

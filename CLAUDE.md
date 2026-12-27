@@ -217,7 +217,7 @@ An operator/super-admin web UI at `/admin/*`, served by the same React SPA but r
 - **Backend**: `src/routes/admin.js`, mounted at `/api/admin` in `src/app.js`.
 - **Auth**: Slack OAuth (`/auth/slack` → `/auth/callback`) with httpOnly cookie sessions stored in the `sessions` Prisma table; `requireAuth` middleware validates the `admin_session` cookie. Auth hook on the frontend is `web/src/hooks/useAdminAuth.ts`.
 - **Access tiers**: `requireSuperAdmin` (backed by the `super_admins` table) gates **only** platform-wide routes that cross or create org boundaries (organizations CRUD, cross-org stats). Every org-scoped route uses `verifyOrgAccess`, which allows super admins **or** org `OWNER`/`ADMIN` members — org admins are expected to have full control of their own org's data. Grant super-admin access via `npm run super-admin:add`.
-- **Pages/resources**: Login, Dashboard, Organizations, Teams, Approvals, Members, Standups, Holidays, Scheduler, Zoho Sync, Activity, MCP Usage, Tokens (`web/src/pages/admin/`); shared components in `web/src/components/admin/` (`AdminLayout`, `AdminSidebar`, `DataTable`, `AdminModal`, `StatCard`, `StatusBadge`, `ImportHolidaysModal`).
+- **Pages/resources**: Login, Dashboard, Organizations, Teams, Approvals, Members, Standups, Holidays, Scheduler, Activity, MCP Usage, Tokens (`web/src/pages/admin/`); shared components in `web/src/components/admin/` (`AdminLayout`, `AdminSidebar`, `DataTable`, `AdminModal`, `StatCard`, `StatusBadge`, `ImportHolidaysModal`).
 
 ### Environment Configuration
 
@@ -392,7 +392,7 @@ Jest is the test runner. Tests live in `test/`; run them with `npm test` (also `
 
 - **`admin/`** — empty placeholder directory.
 - **`CONTRIBUTING.md`** — contributor workflow and conventions.
-- **`docs/`** — the canonical `slack-markdown-guidelines.md`, `admin-panel.md`, `zoho-setup.md`, `VERSIONING.md`, `README-manifest.md`, and `notification-service-examples.md`. `docs/plans/` holds the active roadmap; `docs/archive/` holds completed/historical plans, user stories, and the superseded implementation guide.
+- **`docs/`** — the canonical `slack-markdown-guidelines.md`, `admin-panel.md`, `VERSIONING.md`, `README-manifest.md`, and `notification-service-examples.md`. `docs/plans/` holds the active roadmap; `docs/archive/` holds completed/historical plans, user stories, and the superseded implementation guide.
 - **`.code-notes/`** and **`.agent/`** — scratchpad directories for tool/agent notes; not part of production code. Treat as ignorable unless the user references them.
 
 ## Project-Specific Conventions
@@ -401,7 +401,7 @@ These are non-obvious rules specific to this codebase. Generic engineering pract
 
 - **Notification flag semantics**: `TeamMember.receiveNotifications` controls _all_ notifications for a user (reminder DMs _and_ admin submission notifications). `TeamMember.hideFromNotResponded` hides a user from the "not responded" list in posted summaries. Toggle via `/dd-standup-reminder notify=on/off`. Admins are additionally filtered out of standup reminders by role in `schedulerService`.
 - **Permission checks**: always go through `permissionHelper.isTeamAdmin()` / `isOrgOwner()`. Admins resolve team from current channel; owners must pass team name explicitly.
-- **Two access tiers, one dividing line**: org `OWNER`/`ADMIN` has full control over **their own org's data** — teams, members, standups, holidays (including import), Zoho sync, scheduler. `requireSuperAdmin` is reserved for operations that span or create orgs: the Organizations page, cross-org aggregate stats. In practice: a new org-scoped route uses `verifyOrgAccess` (which lets super admins through anyway), and reaching for `requireSuperAdmin` on org-scoped data is a design smell. Mirrors the Slack side, where `/dd-*` admin commands require org admin, not a platform role.
+- **Two access tiers, one dividing line**: org `OWNER`/`ADMIN` has full control over **their own org's data** — teams, members, standups, holidays (including import), scheduler. `requireSuperAdmin` is reserved for operations that span or create orgs: the Organizations page, cross-org aggregate stats. In practice: a new org-scoped route uses `verifyOrgAccess` (which lets super admins through anyway), and reaching for `requireSuperAdmin` on org-scoped data is a design smell. Mirrors the Slack side, where `/dd-*` admin commands require org admin, not a platform role.
 - **Block Kit**: every block must live in `src/utils/blockHelper.js` — never inline blocks at call sites. Follow `docs/slack-markdown-guidelines.md` for formatting (mentions, links, rich_text).
 - **Bulk Slack operations**: process teams sequentially, not in parallel — Slack rate-limits at ~1 req/sec/channel.
 - **Date handling**: dayjs everywhere, backend and frontend — never raw `Date` arithmetic or manual formatting. Backend: use the team timezone; check `dateHelper.isWorkDay()` and the `Holiday` table before sending reminders. Frontend: use `web/src/utils/adminFormat.ts`.
