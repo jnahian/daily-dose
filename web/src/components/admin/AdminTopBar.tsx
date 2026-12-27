@@ -1,5 +1,6 @@
-import { Check, ChevronDown, LogOut } from 'lucide-react';
+import { Check, ChevronDown, Laptop, LogOut, Moon, Sun } from 'lucide-react';
 import { useAdminAuth, adminLogout } from '../../hooks/useAdminAuth';
+import { useTheme } from '../../context/ThemeContext';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -12,7 +13,14 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 
+const themes = [
+  { value: 'light', label: 'Light mode', icon: Sun },
+  { value: 'system', label: 'System theme', icon: Laptop },
+  { value: 'dark', label: 'Dark mode', icon: Moon },
+] as const;
+
 export function AdminTopBar() {
+  const { theme, setTheme } = useTheme();
   const { user, organizations, activeOrgId, setActiveOrgId, isSuperAdmin } = useAdminAuth();
   const activeOrg = organizations.find(o => o.id === activeOrgId);
 
@@ -60,6 +68,22 @@ export function AdminTopBar() {
       </div>
 
       <div className="flex items-center gap-2">
+        <div className="flex items-center gap-0.5" role="group" aria-label="Theme">
+          {themes.map(({ value, label, icon: Icon }) => (
+            <Button
+              key={value}
+              variant={theme === value ? 'secondary' : 'ghost'}
+              size="icon-sm"
+              aria-label={label}
+              aria-pressed={theme === value}
+              title={label}
+              onClick={() => setTheme(value)}
+            >
+              <Icon />
+            </Button>
+          ))}
+        </div>
+        <Separator orientation="vertical" className="h-4!" />
         <span className="text-sm text-muted-foreground">{user?.name}</span>
         <Button variant="ghost" size="sm" onClick={() => adminLogout()}>
           <LogOut />

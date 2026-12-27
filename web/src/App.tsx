@@ -47,26 +47,28 @@ function App() {
 
   if (isAdminRoute) {
     return (
-      <Suspense fallback={<Loading />}>
-        <Routes location={location}>
-          <Route path="/admin/login" element={<AdminLogin />} />
-          <Route path="/admin" element={<AdminLayout />}>
-            <Route index element={<Navigate to="/admin/dashboard" replace />} />
-            <Route path="dashboard" element={<AdminDashboard />} />
-            <Route path="organizations" element={<AdminOrganizations />} />
-            <Route path="teams" element={<AdminTeams />} />
-            <Route path="approvals" element={<AdminApprovals />} />
-            <Route path="members" element={<AdminMembers />} />
-            <Route path="standups" element={<AdminStandups />} />
-            <Route path="holidays" element={<AdminHolidays />} />
-            <Route path="scheduler" element={<AdminScheduler />} />
-            <Route path="zoho" element={<AdminZoho />} />
-            <Route path="activity" element={<AdminActivity />} />
-            <Route path="mcp-usage" element={<AdminMcpUsage />} />
-            <Route path="tokens" element={<AdminTokens />} />
-          </Route>
-        </Routes>
-      </Suspense>
+      <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
+        <Suspense fallback={<Loading />}>
+          <Routes location={location}>
+            <Route path="/admin/login" element={<AdminLogin />} />
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route index element={<Navigate to="/admin/dashboard" replace />} />
+              <Route path="dashboard" element={<AdminDashboard />} />
+              <Route path="organizations" element={<AdminOrganizations />} />
+              <Route path="teams" element={<AdminTeams />} />
+              <Route path="approvals" element={<AdminApprovals />} />
+              <Route path="members" element={<AdminMembers />} />
+              <Route path="standups" element={<AdminStandups />} />
+              <Route path="holidays" element={<AdminHolidays />} />
+              <Route path="scheduler" element={<AdminScheduler />} />
+              <Route path="zoho" element={<AdminZoho />} />
+              <Route path="activity" element={<AdminActivity />} />
+              <Route path="mcp-usage" element={<AdminMcpUsage />} />
+              <Route path="tokens" element={<AdminTokens />} />
+            </Route>
+          </Routes>
+        </Suspense>
+      </ThemeProvider>
     );
   }
 
