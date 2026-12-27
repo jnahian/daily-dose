@@ -4,6 +4,7 @@ interface AdminUser {
   id: string;
   slackUserId: string;
   name: string;
+  email: string | null;
   avatar: string | null;
 }
 

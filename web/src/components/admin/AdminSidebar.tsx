@@ -1,11 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
-import { NavLink, useLocation } from 'react-router';
-import { LayoutDashboard, Building2, Users, MessageSquare, CalendarDays, Clock, Activity, Key, BarChart3, ClipboardCheck, RefreshCw } from 'lucide-react';
-import { useAdminAuth } from '../../hooks/useAdminAuth';
+import { NavLink, useLocation, useNavigate } from 'react-router';
+import { Check, ChevronsUpDown, LogOut, LayoutDashboard, Building2, Users, MessageSquare, CalendarDays, Clock, Activity, Key, BarChart3, ClipboardCheck, RefreshCw } from 'lucide-react';
+import { useAdminAuth, adminLogout } from '../../hooks/useAdminAuth';
 import { PENDING_TEAMS_CHANGED_EVENT } from '../../utils/adminEvents';
+import { Avatar, AvatarFallback, AvatarImage, avatarTone } from '@/components/ui/avatar';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarHeader,
@@ -31,9 +41,34 @@ const navItems = [
   { to: '/admin/tokens', icon: Key, label: 'My Tokens' },
 ];
 
+/** "Demo Platform" -> "DP", "Startise" -> "ST". */
+function initials(name: string) {
+  const words = name.trim().split(/\s+/);
+  return (words.length > 1 ? words[0][0] + words[1][0] : name.trim().slice(0, 2)).toUpperCase();
+}
+
+function OrgAvatar({ name }: { name: string }) {
+  return (
+    <Avatar size="sm">
+      <AvatarFallback tone={avatarTone(name)}>{initials(name)}</AvatarFallback>
+    </Avatar>
+  );
+}
+
 export function AdminSidebar() {
-  const { isSuperAdmin, activeOrgId } = useAdminAuth();
+  const { user, organizations, isSuperAdmin, activeOrgId, setActiveOrgId } = useAdminAuth();
+  const navigate = useNavigate();
   const { pathname } = useLocation();
+  const activeOrg = organizations.find(o => o.id === activeOrgId);
+  const activeOrgLabel = activeOrg?.name || (isSuperAdmin ? 'All Organizations' : 'Select org');
+
+  // Table search, filters and sort live in the query string and describe one
+  // org's data (a team or timezone filter means nothing in the next org), so
+  // switching org drops them.
+  const switchOrg = (id: string | null) => {
+    setActiveOrgId(id);
+    navigate(pathname, { replace: true });
+  };
   const [pendingCount, setPendingCount] = useState(0);
 
   const loadPendingCount = useCallback(async () => {
@@ -92,6 +127,59 @@ export function AdminSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <SidebarMenuButton variant="outline" tooltip={activeOrgLabel} aria-label={`Organization and account: ${activeOrgLabel}`}>
+                  {/* In a div: the collapsed rail hides the button's direct span children. */}
+                  <div className="shrink-0"><OrgAvatar name={activeOrgLabel} /></div>
+                  <span className="flex-1 text-sidebar-accent-foreground">{activeOrgLabel}</span>
+                  <ChevronsUpDown className="group-data-[collapsible=icon]:hidden" />
+                </SidebarMenuButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="start" className="w-64">
+                {organizations.length > 0 && (
+                  <>
+                    <DropdownMenuLabel>{isSuperAdmin ? 'Organizations (super admin)' : 'Organizations'}</DropdownMenuLabel>
+                    {isSuperAdmin && (
+                      <DropdownMenuItem onSelect={() => switchOrg(null)}>
+                        <OrgAvatar name="All Organizations" />
+                        All Organizations
+                        {activeOrgId === null && <Check className="ml-auto" />}
+                      </DropdownMenuItem>
+                    )}
+                    {organizations.map(org => (
+                      <DropdownMenuItem key={org.id} onSelect={() => switchOrg(org.id)}>
+                        <OrgAvatar name={org.name} />
+                        <span className="truncate">{org.name}</span>
+                        {org.role && <span className="text-muted-foreground text-xs">{org.role}</span>}
+                        {org.id === activeOrgId && <Check className="ml-auto" />}
+                      </DropdownMenuItem>
+                    ))}
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+                <div className="flex items-center gap-2.5 px-2 py-1.5">
+                  <Avatar>
+                    {user?.avatar && <AvatarImage src={user.avatar} alt="" />}
+                    <AvatarFallback tone={avatarTone(user?.name ?? '')}>{initials(user?.name ?? '?')}</AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium">{user?.name}</div>
+                    <div className="truncate text-xs text-muted-foreground">{user?.email || user?.slackUserId}</div>
+                  </div>
+                </div>
+                <DropdownMenuItem onSelect={() => adminLogout()}>
+                  <LogOut />
+                  Log out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   );

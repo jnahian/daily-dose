@@ -188,12 +188,27 @@ router.get("/me", requireAuth, async (req, res) => {
       }));
     }
 
+    // The Slack profile picture, read live with the bot token (users:read)
+    // rather than stored, so there is no column to keep fresh. A failed
+    // lookup (no token in local dev, a deactivated account, a user from
+    // another workspace) only means the UI falls back to initials.
+    let avatar = null;
+    try {
+      const info = await slackClient.users.info({
+        user: req.adminUser.slackUserId,
+      });
+      avatar = info.user?.profile?.image_72 || null;
+    } catch {
+      avatar = null;
+    }
+
     res.json({
       user: {
         id: req.adminUser.id,
         slackUserId: req.adminUser.slackUserId,
         name: req.adminUser.username || req.adminUser.slackUserId,
-        avatar: null,
+        email: req.adminUser.email || null,
+        avatar,
       },
       isSuperAdmin,
       organizations,
