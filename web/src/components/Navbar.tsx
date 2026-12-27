@@ -185,7 +185,7 @@ export const Navbar = () => {
               }`}
             >
               <LogIn size={16} />
-              Admin Login
+              Login
             </a>
 
             {!isLanding && (
@@ -248,7 +248,7 @@ export const Navbar = () => {
               }`}
             >
               <LogIn size={18} />
-              Admin Login
+              Login
             </a>
           </div>
         </div>
