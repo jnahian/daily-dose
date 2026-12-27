@@ -5,6 +5,12 @@ import { DataTable } from '../../components/admin/DataTable';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { AdminModal } from '../../components/admin/AdminModal';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Page, PageActions, PageHeader, PageTitle } from '@/components/ui/page';
 import { formatDate } from '../../utils/adminFormat';
 
 interface Team {
@@ -183,19 +189,18 @@ export default function AdminMembers() {
     role === 'OWNER' ? 'owner' : role === 'ADMIN' ? 'admin' : 'member';
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-semibold text-white">Members</h1>
+    <Page>
+      <PageHeader>
+        <PageTitle>Members</PageTitle>
         {activeOrgId && (
-          <button
-            onClick={() => openAdd(activeOrgId)}
-            className="flex items-center gap-2 px-3 py-2 bg-[#00CFFF] hover:bg-[#00CFFF]/90 text-black text-sm font-semibold rounded-lg transition-colors"
-          >
-            <Plus size={15} />
-            Add Member
-          </button>
+          <PageActions>
+            <Button onClick={() => openAdd(activeOrgId)}>
+              <Plus />
+              Add Member
+            </Button>
+          </PageActions>
         )}
-      </div>
+      </PageHeader>
 
       {/* Keyed on the org so switching orgs clears the search box and page. */}
       <DataTable
@@ -213,39 +218,42 @@ export default function AdminMembers() {
             // "[object Object]": no team name would match, and "object" would
             // match every row that has one.
             value: (m) => m.teams.map(t => t.name).join(', '),
-            render: (m) => <span className="text-white/50">{m.teams.map(t => t.name).join(', ') || '—'}</span>
+            render: (m) => <span className="text-muted-foreground">{m.teams.map(t => t.name).join(', ') || '—'}</span>
           },
           {
             key: 'lastStandupDate', label: 'Last Standup',
             // Search the rendered text, not the raw ISO string.
             value: (m) => formatDate(m.lastStandupDate),
-            render: (m) => <span className="text-white/50 tabular-nums">{formatDate(m.lastStandupDate)}</span>
+            render: (m) => <span className="text-muted-foreground tabular-nums">{formatDate(m.lastStandupDate)}</span>
           },
           {
             key: 'actions', label: '', searchable: false,
             render: (m) => (
-              <div className="flex items-center gap-3">
-                <button
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
                   onClick={(e) => { e.stopPropagation(); openManageTeams(m); }}
-                  className="text-white/40 hover:text-green-400 transition-colors"
                   title="Manage teams"
                 >
-                  <Users size={14} />
-                </button>
-                <button
+                  <Users />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
                   onClick={(e) => { e.stopPropagation(); openRoleEdit(m); }}
-                  className="text-white/40 hover:text-[#00CFFF] transition-colors"
                   title="Change role"
                 >
-                  <Pencil size={14} />
-                </button>
-                <button
+                  <Pencil />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
                   onClick={(e) => { e.stopPropagation(); setError(''); setModal({ type: 'delete', member: m }); }}
-                  className="text-white/40 hover:text-red-400 transition-colors"
                   title="Remove"
                 >
-                  <Trash2 size={14} />
-                </button>
+                  <Trash2 />
+                </Button>
               </div>
             )
           }
@@ -256,64 +264,55 @@ export default function AdminMembers() {
 
       {/* Add Member Modal */}
       <AdminModal isOpen={modal?.type === 'add'} onClose={() => setModal(null)} title="Add Member">
-        <div className="space-y-4">
-          <div>
-            <label className="block text-xs text-white/50 mb-1">Slack User ID <span className="text-red-400">*</span></label>
-            <input
-              className="w-full bg-[#0d1117] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00CFFF]/50"
+        <FieldGroup>
+          <Field>
+            <FieldLabel className="gap-1">Slack User ID <span className="text-critical-icon">*</span></FieldLabel>
+            <Input
               value={slackUserId}
               onChange={e => setSlackUserId(e.target.value)}
               placeholder="U0123456789"
             />
-            <p className="text-xs text-white/30 mt-1">The user must have signed in to the bot at least once.</p>
-          </div>
-          <div>
-            <label className="block text-xs text-white/50 mb-1">Role</label>
-            <select
-              className="w-full bg-[#0d1117] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00CFFF]/50"
+            <FieldDescription>The user must have signed in to the bot at least once.</FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel>Role</FieldLabel>
+            <NativeSelect
+              className="w-full"
               value={selectedRole}
               onChange={e => setSelectedRole(e.target.value)}
             >
-              {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
-            </select>
-          </div>
-          {error && <p className="text-red-400 text-xs">{error}</p>}
+              {ROLES.map(r => <NativeSelectOption key={r} value={r}>{r}</NativeSelectOption>)}
+            </NativeSelect>
+          </Field>
+          {error && <Alert variant="destructive">{error}</Alert>}
           <div className="flex justify-end gap-2 pt-1">
-            <button onClick={() => setModal(null)} className="px-4 py-2 text-sm text-white/50 hover:text-white transition-colors">Cancel</button>
-            <button
-              onClick={handleAdd}
-              disabled={saving}
-              className="px-4 py-2 bg-[#00CFFF] hover:bg-[#00CFFF]/90 text-black text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
-            >
+            <Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button>
+            <Button onClick={handleAdd} disabled={saving}>
               {saving ? 'Adding…' : 'Add Member'}
-            </button>
+            </Button>
           </div>
-        </div>
+        </FieldGroup>
       </AdminModal>
 
       {/* Change Role Modal */}
       <AdminModal isOpen={modal?.type === 'role'} onClose={() => setModal(null)} title="Change Role">
         <div className="space-y-4">
-          <p className="text-sm text-white/60">
-            Change role for <span className="text-white font-medium">{modal?.type === 'role' ? modal.member.name : ''}</span>
+          <p className="text-sm text-muted-foreground">
+            Change role for <span className="text-foreground font-medium">{modal?.type === 'role' ? modal.member.name : ''}</span>
           </p>
-          <select
-            className="w-full bg-[#0d1117] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00CFFF]/50"
+          <NativeSelect
+            className="w-full"
             value={selectedRole}
             onChange={e => setSelectedRole(e.target.value)}
           >
-            {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
-          </select>
-          {error && <p className="text-red-400 text-xs">{error}</p>}
+            {ROLES.map(r => <NativeSelectOption key={r} value={r}>{r}</NativeSelectOption>)}
+          </NativeSelect>
+          {error && <Alert variant="destructive">{error}</Alert>}
           <div className="flex justify-end gap-2 pt-1">
-            <button onClick={() => setModal(null)} className="px-4 py-2 text-sm text-white/50 hover:text-white transition-colors">Cancel</button>
-            <button
-              onClick={handleRoleChange}
-              disabled={saving}
-              className="px-4 py-2 bg-[#00CFFF] hover:bg-[#00CFFF]/90 text-black text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
-            >
+            <Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button>
+            <Button onClick={handleRoleChange} disabled={saving}>
               {saving ? 'Saving…' : 'Save'}
-            </button>
+            </Button>
           </div>
         </div>
       </AdminModal>
@@ -321,19 +320,15 @@ export default function AdminMembers() {
       {/* Remove Confirmation Modal */}
       <AdminModal isOpen={modal?.type === 'delete'} onClose={() => setModal(null)} title="Remove Member">
         <div className="space-y-4">
-          <p className="text-sm text-white/70">
-            Remove <span className="text-white font-medium">{modal?.type === 'delete' ? modal.member.name : ''}</span> from this organization?
+          <p className="text-sm text-muted-foreground">
+            Remove <span className="text-foreground font-medium">{modal?.type === 'delete' ? modal.member.name : ''}</span> from this organization?
           </p>
-          {error && <p className="text-red-400 text-xs">{error}</p>}
+          {error && <Alert variant="destructive">{error}</Alert>}
           <div className="flex justify-end gap-2">
-            <button onClick={() => setModal(null)} className="px-4 py-2 text-sm text-white/50 hover:text-white transition-colors">Cancel</button>
-            <button
-              onClick={handleDelete}
-              disabled={saving}
-              className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
-            >
+            <Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button>
+            <Button variant="destructive" onClick={handleDelete} disabled={saving}>
               {saving ? 'Removing…' : 'Remove'}
-            </button>
+            </Button>
           </div>
         </div>
       </AdminModal>
@@ -346,70 +341,63 @@ export default function AdminMembers() {
       >
         <div className="space-y-4">
           <div>
-            <p className="text-xs text-white/50 mb-2">Current Teams</p>
+            <p className="text-xs text-muted-foreground mb-2">Current Teams</p>
             {managingMember?.teams.length === 0 ? (
-              <p className="text-sm text-white/30">Not in any teams.</p>
+              <p className="text-sm text-muted-foreground">Not in any teams.</p>
             ) : (
               <div className="space-y-2">
                 {managingMember?.teams.map(t => (
-                  <div key={t.teamMemberId} className="flex items-center justify-between bg-white/5 rounded-lg px-3 py-2">
-                    <span className="text-sm text-white">{t.name}</span>
-                    <button
+                  <div key={t.teamMemberId} className="flex items-center justify-between bg-muted rounded-lg px-3 py-2">
+                    <span className="text-sm text-foreground">{t.name}</span>
+                    <Button
+                      variant="destructive-subtle"
+                      size="xs"
                       onClick={() => handleRemoveFromTeam(t.teamMemberId)}
                       disabled={saving}
-                      className="text-xs text-red-400 hover:text-red-300 transition-colors disabled:opacity-50"
                     >
                       Remove
-                    </button>
+                    </Button>
                   </div>
                 ))}
               </div>
             )}
           </div>
 
-          <div className="border-t border-white/10 pt-4">
-            <p className="text-xs text-white/50 mb-2">Add to Team</p>
-            <div className="flex gap-2">
-              <select
-                className="flex-1 bg-[#0d1117] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00CFFF]/50"
+          <div className="border-t border-divider pt-4">
+            <p className="text-xs text-muted-foreground mb-2">Add to Team</p>
+            <div className="flex items-center gap-2">
+              <NativeSelect
+                className="flex-1 min-w-0"
                 value={addTeamId}
                 onChange={e => setAddTeamId(e.target.value)}
               >
-                <option value="">Select team…</option>
+                <NativeSelectOption value="">Select team…</NativeSelectOption>
                 {teams
                   .filter(t => !managingMember?.teams.some(mt => mt.id === t.id))
-                  .map(t => <option key={t.id} value={t.id}>{t.name}</option>)
+                  .map(t => <NativeSelectOption key={t.id} value={t.id}>{t.name}</NativeSelectOption>)
                 }
-              </select>
-              <select
-                className="bg-[#0d1117] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00CFFF]/50"
+              </NativeSelect>
+              <NativeSelect
                 value={addTeamRole}
                 onChange={e => setAddTeamRole(e.target.value as 'MEMBER' | 'ADMIN')}
               >
-                <option value="MEMBER">MEMBER</option>
-                <option value="ADMIN">ADMIN</option>
-              </select>
-              <button
-                onClick={handleAddToTeam}
-                disabled={saving || !addTeamId}
-                className="px-3 py-2 bg-[#00CFFF] hover:bg-[#00CFFF]/90 text-black text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
-              >
+                <NativeSelectOption value="MEMBER">MEMBER</NativeSelectOption>
+                <NativeSelectOption value="ADMIN">ADMIN</NativeSelectOption>
+              </NativeSelect>
+              <Button onClick={handleAddToTeam} disabled={saving || !addTeamId}>
                 {saving ? '…' : 'Add'}
-              </button>
+              </Button>
             </div>
           </div>
 
-          {error && <p className="text-red-400 text-xs">{error}</p>}
+          {error && <Alert variant="destructive">{error}</Alert>}
           <div className="flex justify-end pt-1">
-            <button
-              onClick={() => { setModal(null); setManagingMember(null); }}
-              className="px-4 py-2 text-sm text-white/50 hover:text-white transition-colors"
-            >
+            <Button variant="ghost" onClick={() => { setModal(null); setManagingMember(null); }}>
               Done
-            </button>
+            </Button>
           </div>
         </div>
       </AdminModal>
-    </div>
+    </Page>
   );
 }

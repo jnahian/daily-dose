@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 interface Column<T> {
   key: string;
@@ -84,109 +89,110 @@ export function DataTable<T extends { id: string }>({
   const lastShown = Math.min(page * pageSize, filtered.length);
 
   return (
-    <div className="bg-[#161b22] border border-white/10 rounded-xl overflow-hidden">
+    <Card className="gap-0 py-0">
       {showSearch && (
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-white/10">
+        <div className="flex items-center gap-3 px-3 pt-3">
           <div className="relative flex-1 max-w-xs">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" />
-            <input
+            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none z-10" />
+            <Input
               type="search"
               value={query}
               onChange={e => { setQuery(e.target.value); setPage(1); }}
               placeholder={searchPlaceholder}
               aria-label="Search table"
-              className="w-full bg-[#0d1117] border border-white/10 rounded-lg pl-9 pr-3 py-1.5 text-sm text-white placeholder:text-white/25 focus:outline-none focus:border-[#00CFFF]/40"
+              className="pl-8"
             />
           </div>
           {query && (
-            <span className="text-xs text-white/40 whitespace-nowrap">
+            <span className="text-xs text-muted-foreground whitespace-nowrap">
               {filtered.length} of {rows.length}
             </span>
           )}
           {paginated && rows.length > PAGE_SIZES[0] && (
-            <label className="ml-auto flex items-center gap-2 text-xs text-white/40">
-              <span className="sr-only">Rows per page</span>
-              <select
-                value={pageSize}
-                onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }}
-                className="bg-[#0d1117] border border-white/10 rounded-lg px-2 py-1 text-xs text-white/70 focus:outline-none"
-              >
-                {PAGE_SIZES.map(n => <option key={n} value={n}>{n} / page</option>)}
-              </select>
-            </label>
+            <NativeSelect
+              size="sm"
+              className="ml-auto"
+              aria-label="Rows per page"
+              value={pageSize}
+              onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }}
+            >
+              {PAGE_SIZES.map(n => <NativeSelectOption key={n} value={n}>{n} / page</NativeSelectOption>)}
+            </NativeSelect>
           )}
         </div>
       )}
 
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-white/10">
-            {columns.map(col => (
-              <th key={col.key} className="text-left px-4 py-3 text-white/40 font-medium text-xs uppercase tracking-wide">
-                {col.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {visible.length === 0 ? (
-            <tr>
-              <td colSpan={columns.length} className="px-4 py-8 text-center text-white/30 text-sm">
-                {query ? `No matches for “${query}”` : emptyMessage}
-              </td>
-            </tr>
-          ) : visible.map(row => (
-            <tr
-              key={row.id}
-              onClick={() => onRowClick?.(row)}
-              role={onRowClick ? 'button' : undefined}
-              tabIndex={onRowClick ? 0 : undefined}
-              onKeyDown={onRowClick ? (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onRowClick(row);
-                }
-              } : undefined}
-              className={`border-b border-white/5 last:border-0 transition-colors ${onRowClick ? 'cursor-pointer hover:bg-white/[0.03]' : ''} ${rowClassName?.(row) ?? ''}`}
-            >
+      <div className="p-3">
+        <Table>
+          <TableHeader>
+            <TableRow>
               {columns.map(col => (
-                <td key={col.key} className="px-4 py-3 text-white/80">
-                  {col.render ? col.render(row) : (row as Record<string, unknown>)[col.key] as ReactNode}
-                </td>
+                <TableHead key={col.key}>{col.label}</TableHead>
               ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {visible.length === 0 ? (
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={columns.length} className="py-8 text-center text-muted-foreground">
+                  {query ? `No matches for “${query}”` : emptyMessage}
+                </TableCell>
+              </TableRow>
+            ) : visible.map(row => (
+              <TableRow
+                key={row.id}
+                onClick={() => onRowClick?.(row)}
+                role={onRowClick ? 'button' : undefined}
+                tabIndex={onRowClick ? 0 : undefined}
+                onKeyDown={onRowClick ? (e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onRowClick(row);
+                  }
+                } : undefined}
+                className={`${onRowClick ? 'cursor-pointer' : 'hover:bg-transparent'} ${rowClassName?.(row) ?? ''}`}
+              >
+                {columns.map(col => (
+                  <TableCell key={col.key} className="whitespace-normal">
+                    {col.render ? col.render(row) : (row as Record<string, unknown>)[col.key] as ReactNode}
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
 
       {showPager && (
-        <div className="flex items-center justify-between px-4 py-3 border-t border-white/10">
-          <span className="text-xs text-white/40 tabular-nums">
+        <div className="flex items-center justify-between px-4 py-2.5 border-t border-divider">
+          <span className="text-xs text-muted-foreground tabular-nums">
             {firstShown}–{lastShown} of {filtered.length}
           </span>
           <div className="flex items-center gap-1">
-            <button
+            <Button
+              variant="ghost"
+              size="icon-sm"
               onClick={() => setPage(p => Math.max(1, p - 1))}
               disabled={page === 1}
               aria-label="Previous page"
-              className="p-1.5 rounded-lg text-white/50 hover:text-white hover:bg-white/5 disabled:opacity-25 disabled:hover:bg-transparent transition-colors"
             >
-              <ChevronLeft size={16} />
-            </button>
-            <span className="text-xs text-white/50 px-2 tabular-nums">
+              <ChevronLeft />
+            </Button>
+            <span className="text-xs text-muted-foreground px-2 tabular-nums">
               {page} / {pageCount}
             </span>
-            <button
+            <Button
+              variant="ghost"
+              size="icon-sm"
               onClick={() => setPage(p => Math.min(pageCount, p + 1))}
               disabled={page === pageCount}
               aria-label="Next page"
-              className="p-1.5 rounded-lg text-white/50 hover:text-white hover:bg-white/5 disabled:opacity-25 disabled:hover:bg-transparent transition-colors"
             >
-              <ChevronRight size={16} />
-            </button>
+              <ChevronRight />
+            </Button>
           </div>
         </div>
       )}
-    </div>
+    </Card>
   );
 }

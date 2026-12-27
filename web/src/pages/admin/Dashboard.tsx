@@ -3,6 +3,10 @@ import { Building2, Users, MessageSquare, TrendingUp, ClipboardCheck } from 'luc
 import { StatCard } from '../../components/admin/StatCard';
 import { DashboardCharts } from '../../components/admin/DashboardCharts';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Empty, EmptyDescription } from '@/components/ui/empty';
+import { Page, PageHeader, PageTitle } from '@/components/ui/page';
+import { Spinner } from '@/components/ui/spinner';
 
 export default function AdminDashboard() {
   const { isSuperAdmin, activeOrgId } = useAdminAuth();
@@ -37,13 +41,15 @@ export default function AdminDashboard() {
     return () => { cancelled = true; };
   }, [isSuperAdmin, activeOrgId]);
 
-  if (loading) return <div className="text-white/40 text-sm">Loading stats...</div>;
-  if (error) return <div className="text-red-400 text-sm">Failed to load stats: {error}</div>;
-  if (!stats) return <div className="text-white/40 text-sm">No stats available.</div>;
+  if (loading) return <Page><div className="flex items-center gap-2 pt-3 text-sm text-muted-foreground"><Spinner /> Loading stats...</div></Page>;
+  if (error) return <Page className="pt-3"><Alert variant="destructive"><AlertDescription>Failed to load stats: {error}</AlertDescription></Alert></Page>;
+  if (!stats) return <Page><Empty><EmptyDescription>No stats available.</EmptyDescription></Empty></Page>;
 
   return (
-    <div>
-      <h1 className="text-xl font-semibold text-white mb-6">Dashboard</h1>
+    <Page>
+      <PageHeader>
+        <PageTitle>Dashboard</PageTitle>
+      </PageHeader>
       {isSuperAdmin && !activeOrgId ? (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard label="Organizations" value={stats.orgCount ?? 0} icon={<Building2 size={18} />} />
@@ -63,6 +69,6 @@ export default function AdminDashboard() {
       {/* Charts are org-scoped; a super admin with no active org sees the
           cross-org stat cards above and nothing to chart. */}
       {activeOrgId && <DashboardCharts orgId={activeOrgId} />}
-    </div>
+    </Page>
   );
 }

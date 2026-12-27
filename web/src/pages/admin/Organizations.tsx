@@ -5,6 +5,13 @@ import { DataTable } from '../../components/admin/DataTable';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { AdminModal } from '../../components/admin/AdminModal';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Page, PageActions, PageHeader, PageTitle } from '@/components/ui/page';
+import { Switch } from '@/components/ui/switch';
 
 interface Org {
   id: string;
@@ -101,17 +108,16 @@ export default function AdminOrganizations() {
   };
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-semibold text-white">Organizations</h1>
-        <button
-          onClick={openCreate}
-          className="flex items-center gap-2 px-3 py-2 bg-[#00CFFF] hover:bg-[#00CFFF]/90 text-black text-sm font-semibold rounded-lg transition-colors"
-        >
-          <Plus size={15} />
-          New Organization
-        </button>
-      </div>
+    <Page>
+      <PageHeader>
+        <PageTitle>Organizations</PageTitle>
+        <PageActions>
+          <Button onClick={openCreate}>
+            <Plus />
+            New Organization
+          </Button>
+        </PageActions>
+      </PageHeader>
 
       <DataTable
         columns={[
@@ -130,28 +136,31 @@ export default function AdminOrganizations() {
           {
             key: 'actions', label: '', searchable: false,
             render: (o) => (
-              <div className="flex items-center gap-3">
-                <button
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
                   onClick={(e) => { e.stopPropagation(); setError(''); setModal({ type: 'addMember', org: o }); }}
-                  className="text-white/40 hover:text-green-400 transition-colors"
                   title="Add member"
                 >
-                  <UserPlus size={14} />
-                </button>
-                <button
+                  <UserPlus />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
                   onClick={(e) => { e.stopPropagation(); openEdit(o); }}
-                  className="text-white/40 hover:text-[#00CFFF] transition-colors"
                   title="Edit"
                 >
-                  <Pencil size={14} />
-                </button>
-                <button
+                  <Pencil />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
                   onClick={(e) => { e.stopPropagation(); openDelete(o); }}
-                  className="text-white/40 hover:text-red-400 transition-colors"
                   title="Delete"
                 >
-                  <Trash2 size={14} />
-                </button>
+                  <Trash2 />
+                </Button>
               </div>
             )
           }
@@ -166,66 +175,56 @@ export default function AdminOrganizations() {
         onClose={() => setModal(null)}
         title={modal?.type === 'edit' ? 'Edit Organization' : 'New Organization'}
       >
-        <div className="space-y-4">
-          <div>
-            <label className="block text-xs text-white/50 mb-1">Name <span className="text-red-400">*</span></label>
-            <input
-              className="w-full bg-[#0d1117] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00CFFF]/50"
+        <FieldGroup>
+          <Field>
+            <FieldLabel className="gap-1">Name <span className="text-critical-icon">*</span></FieldLabel>
+            <Input
               value={form.name}
               onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
               placeholder="Acme Inc."
             />
-          </div>
-          <div>
-            <label className="block text-xs text-white/50 mb-1">Slack Workspace ID</label>
-            <input
-              className="w-full bg-[#0d1117] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00CFFF]/50"
+          </Field>
+          <Field>
+            <FieldLabel>Slack Workspace ID</FieldLabel>
+            <Input
               value={form.slackWorkspaceId}
               onChange={e => setForm(f => ({ ...f, slackWorkspaceId: e.target.value }))}
               placeholder="T0123456"
             />
-          </div>
-          <div>
-            <label className="block text-xs text-white/50 mb-1">Slack Workspace Name</label>
-            <input
-              className="w-full bg-[#0d1117] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00CFFF]/50"
+          </Field>
+          <Field>
+            <FieldLabel>Slack Workspace Name</FieldLabel>
+            <Input
               value={form.slackWorkspaceName}
               onChange={e => setForm(f => ({ ...f, slackWorkspaceName: e.target.value }))}
               placeholder="acme"
             />
-          </div>
-          <div>
-            <label className="block text-xs text-white/50 mb-1">Default Timezone</label>
-            <input
-              className="w-full bg-[#0d1117] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00CFFF]/50"
+          </Field>
+          <Field>
+            <FieldLabel>Default Timezone</FieldLabel>
+            <Input
               value={form.defaultTimezone}
               onChange={e => setForm(f => ({ ...f, defaultTimezone: e.target.value }))}
               placeholder="America/New_York"
             />
-          </div>
+          </Field>
           {modal?.type === 'edit' && (
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
+            <label className="flex w-fit items-center gap-2 cursor-pointer">
+              <Switch
                 checked={form.isActive}
-                onChange={e => setForm(f => ({ ...f, isActive: e.target.checked }))}
-                className="w-4 h-4 accent-[#00CFFF]"
+                onCheckedChange={v => setForm(f => ({ ...f, isActive: v === true }))}
               />
-              <span className="text-sm text-white/70">Active</span>
+              <span className="text-sm text-foreground">Active</span>
             </label>
           )}
-          {error && <p className="text-red-400 text-xs">{error}</p>}
+          {error && <Alert variant="destructive">{error}</Alert>}
           <div className="flex justify-end gap-2 pt-1">
-            <button onClick={() => setModal(null)} className="px-4 py-2 text-sm text-white/50 hover:text-white transition-colors">Cancel</button>
-            <button
-              onClick={handleSave}
-              disabled={saving}
-              className="px-4 py-2 bg-[#00CFFF] hover:bg-[#00CFFF]/90 text-black text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
-            >
+            <Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button>
+            <Button onClick={handleSave} disabled={saving}>
               {saving ? 'Saving…' : modal?.type === 'edit' ? 'Save Changes' : 'Create'}
-            </button>
+            </Button>
           </div>
-        </div>
+        </FieldGroup>
       </AdminModal>
 
       {/* Delete Confirmation Modal */}
@@ -235,19 +234,15 @@ export default function AdminOrganizations() {
         title="Delete Organization"
       >
         <div className="space-y-4">
-          <p className="text-sm text-white/70">
-            Are you sure you want to delete <span className="text-white font-medium">{modal?.type === 'delete' ? modal.org.name : ''}</span>? This will permanently delete all teams, members, holidays, and standup data for this organization.
+          <p className="text-sm text-muted-foreground">
+            Are you sure you want to delete <span className="text-foreground font-medium">{modal?.type === 'delete' ? modal.org.name : ''}</span>? This will permanently delete all teams, members, holidays, and standup data for this organization.
           </p>
-          {error && <p className="text-red-400 text-xs">{error}</p>}
+          {error && <Alert variant="destructive">{error}</Alert>}
           <div className="flex justify-end gap-2">
-            <button onClick={() => setModal(null)} className="px-4 py-2 text-sm text-white/50 hover:text-white transition-colors">Cancel</button>
-            <button
-              onClick={handleDelete}
-              disabled={saving}
-              className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
-            >
+            <Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button>
+            <Button variant="destructive" onClick={handleDelete} disabled={saving}>
               {saving ? 'Deleting…' : 'Delete'}
-            </button>
+            </Button>
           </div>
         </div>
       </AdminModal>
@@ -258,31 +253,30 @@ export default function AdminOrganizations() {
         onClose={() => setModal(null)}
         title={modal?.type === 'addMember' ? `Add Member — ${modal.org.name}` : 'Add Member'}
       >
-        <div className="space-y-4">
-          <div>
-            <label className="block text-xs text-white/50 mb-1">Slack User ID <span className="text-red-400">*</span></label>
-            <input
-              className="w-full bg-[#0d1117] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00CFFF]/50"
+        <FieldGroup>
+          <Field>
+            <FieldLabel className="gap-1">Slack User ID <span className="text-critical-icon">*</span></FieldLabel>
+            <Input
               value={memberSlackId}
               onChange={e => setMemberSlackId(e.target.value)}
               placeholder="U0123456789"
             />
-            <p className="text-xs text-white/30 mt-1">The user must have signed in to the bot at least once.</p>
-          </div>
-          <div>
-            <label className="block text-xs text-white/50 mb-1">Role</label>
-            <select
-              className="w-full bg-[#0d1117] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00CFFF]/50"
+            <FieldDescription>The user must have signed in to the bot at least once.</FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel>Role</FieldLabel>
+            <NativeSelect
+              className="w-full"
               value={memberRole}
               onChange={e => setMemberRole(e.target.value)}
             >
-              {['MEMBER', 'ADMIN', 'OWNER'].map(r => <option key={r} value={r}>{r}</option>)}
-            </select>
-          </div>
-          {error && <p className="text-red-400 text-xs">{error}</p>}
+              {['MEMBER', 'ADMIN', 'OWNER'].map(r => <NativeSelectOption key={r} value={r}>{r}</NativeSelectOption>)}
+            </NativeSelect>
+          </Field>
+          {error && <Alert variant="destructive">{error}</Alert>}
           <div className="flex justify-end gap-2 pt-1">
-            <button onClick={() => setModal(null)} className="px-4 py-2 text-sm text-white/50 hover:text-white transition-colors">Cancel</button>
-            <button
+            <Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button>
+            <Button
               onClick={async () => {
                 if (!memberSlackId.trim()) { setError('Slack User ID is required.'); return; }
                 if (modal?.type !== 'addMember') return;
@@ -299,13 +293,12 @@ export default function AdminOrganizations() {
                 setMemberSlackId(''); setModal(null);
               }}
               disabled={saving}
-              className="px-4 py-2 bg-[#00CFFF] hover:bg-[#00CFFF]/90 text-black text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
             >
               {saving ? 'Adding…' : 'Add Member'}
-            </button>
+            </Button>
           </div>
-        </div>
+        </FieldGroup>
       </AdminModal>
-    </div>
+    </Page>
   );
 }

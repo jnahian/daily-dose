@@ -3,6 +3,9 @@ import { DataTable } from '../../components/admin/DataTable';
 import { AdminModal } from '../../components/admin/AdminModal';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
 import { formatDate, toDateParam } from '../../utils/adminFormat';
+import { Badge } from '@/components/ui/badge';
+import { Page, PageHeader, PageTitle } from '@/components/ui/page';
+import { Spinner } from '@/components/ui/spinner';
 
 interface StandupRow {
   id: string;
@@ -53,9 +56,11 @@ export default function AdminStandups() {
   };
 
   return (
-    <div>
-      <h1 className="text-xl font-semibold text-white mb-6">Standups</h1>
-      <p className="text-white/40 text-sm mb-4">Click a row to view individual responses.</p>
+    <Page>
+      <PageHeader>
+        <PageTitle>Standups</PageTitle>
+      </PageHeader>
+      <p className="text-muted-foreground text-sm">Click a row to view individual responses.</p>
       {/* Keyed on the org so switching orgs clears the search box and page. */}
       <DataTable
         key={activeOrgId}
@@ -82,26 +87,26 @@ export default function AdminStandups() {
         title={selected ? `${selected.teamName} — ${formatDate(selected.standupDate)}` : ''}
       >
         <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
-          {loadingResponses && <p className="text-white/40 text-sm">Loading...</p>}
-          {!loadingResponses && responses.length === 0 && <p className="text-white/40 text-sm">No responses.</p>}
+          {loadingResponses && <p className="flex items-center gap-2 text-muted-foreground text-sm"><Spinner /> Loading...</p>}
+          {!loadingResponses && responses.length === 0 && <p className="text-muted-foreground text-sm">No responses.</p>}
           {responses.map(r => (
-            <div key={r.id} className="border border-white/10 rounded-lg p-4 space-y-2">
+            <div key={r.id} className="border border-divider rounded-lg p-4 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-white">{r.user.name}</span>
+                <span className="text-sm font-medium text-foreground">{r.user.name}</span>
                 <div className="flex gap-2">
-                  {r.isLate && <span className="text-xs text-amber-400">Late</span>}
-                  {r.hasBlockers && <span className="text-xs text-red-400">Blocked</span>}
+                  {r.isLate && <Badge variant="warning">Late</Badge>}
+                  {r.hasBlockers && <Badge variant="destructive">Blocked</Badge>}
                 </div>
               </div>
-              <div className="text-xs text-white/60 space-y-1">
-                <p><span className="text-white/30">Yesterday: </span>{r.yesterdayTasks}</p>
-                <p><span className="text-white/30">Today: </span>{r.todayTasks}</p>
-                {r.hasBlockers && <p><span className="text-white/30">Blockers: </span>{r.blockers}</p>}
+              <div className="text-xs text-foreground space-y-1">
+                <p><span className="text-muted-foreground">Yesterday: </span>{r.yesterdayTasks}</p>
+                <p><span className="text-muted-foreground">Today: </span>{r.todayTasks}</p>
+                {r.hasBlockers && <p><span className="text-muted-foreground">Blockers: </span>{r.blockers}</p>}
               </div>
             </div>
           ))}
         </div>
       </AdminModal>
-    </div>
+    </Page>
   );
 }

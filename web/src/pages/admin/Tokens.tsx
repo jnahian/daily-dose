@@ -4,6 +4,11 @@ import { DataTable } from '../../components/admin/DataTable';
 import { AdminModal } from '../../components/admin/AdminModal';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { formatDateTime } from '../../utils/adminFormat';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Page, PageActions, PageHeader, PageTitle, Section, SectionDescription, SectionHeader, SectionTitle } from '@/components/ui/page';
 
 interface McpToken {
   id: string;
@@ -124,27 +129,27 @@ export default function AdminTokens() {
   };
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-2">
-        <h1 className="text-xl font-semibold text-white">My Tokens</h1>
-        <button
-          onClick={openAdd}
-          className="flex items-center gap-2 px-3 py-2 bg-[#00CFFF] text-black text-sm font-medium rounded-lg hover:bg-[#00CFFF]/90 transition-colors"
-        >
-          <Plus size={15} /> Generate Token
-        </button>
-      </div>
-      <p className="text-sm text-white/50 mb-6">
+    <Page>
+      <PageHeader>
+        <PageTitle>My Tokens</PageTitle>
+        <PageActions>
+          <Button onClick={openAdd}>
+            <Plus /> Generate Token
+          </Button>
+        </PageActions>
+      </PageHeader>
+      <p className="text-sm text-muted-foreground">
         Manage your personal MCP access tokens and connected AI clients.
       </p>
 
-      {error && <p className="text-red-400 text-sm mb-4">{error}</p>}
+      {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
 
       {/* MCP access tokens */}
-      <h2 className="text-sm font-semibold text-white/80 mb-3">MCP access tokens</h2>
+      <Section>
+      <SectionTitle>MCP access tokens</SectionTitle>
       <DataTable
         columns={[
-          { key: 'name', label: 'Name', render: (t: McpToken) => t.name || <span className="text-white/40">Unnamed token</span> },
+          { key: 'name', label: 'Name', render: (t: McpToken) => t.name || <span className="text-muted-foreground">Unnamed token</span> },
           {
             key: 'status', label: 'Status',
             // Derived column — the row has no `status` field to fall back to.
@@ -160,63 +165,72 @@ export default function AdminTokens() {
             key: 'actions', label: '', searchable: false,
             render: (t: McpToken) =>
               t.revoked_at ? null : (
-                <button
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
                   aria-label={`Revoke ${t.name || 'token'}`}
                   onClick={(e) => { e.stopPropagation(); openRevoke(t); }}
-                  className="text-white/40 hover:text-red-400 transition-colors"
+                  className="text-muted-foreground hover:text-destructive"
                 >
-                  <Trash2 size={14} />
-                </button>
+                  <Trash2 />
+                </Button>
               ),
           },
         ]}
         rows={tokens}
         emptyMessage="No tokens yet. Generate one to connect the Daily Dose MCP server."
       />
+      </Section>
 
       {/* Connected AI clients (OAuth) */}
-      <h2 className="text-sm font-semibold text-white/80 mt-10 mb-3">Connected AI clients</h2>
-      <p className="text-sm text-white/50 mb-3">
-        Clients connected via Slack sign-in (OAuth). These are separate from the manual tokens above.
-      </p>
+      <Section className="mt-4">
+      <SectionHeader>
+        <SectionTitle>Connected AI clients</SectionTitle>
+        <SectionDescription>
+          Clients connected via Slack sign-in (OAuth). These are separate from the manual tokens above.
+        </SectionDescription>
+      </SectionHeader>
       <DataTable
         columns={[
-          { key: 'clientName', label: 'Client', render: (c: Connection) => c.clientName || <span className="text-white/40">Unknown client</span> },
+          { key: 'clientName', label: 'Client', render: (c: Connection) => c.clientName || <span className="text-muted-foreground">Unknown client</span> },
           { key: 'createdAt', label: 'Connected', value: (c: Connection) => formatDateTime(c.createdAt), render: (c: Connection) => formatDateTime(c.createdAt) },
           { key: 'lastUsedAt', label: 'Last used', value: (c: Connection) => formatDateTime(c.lastUsedAt), render: (c: Connection) => formatDateTime(c.lastUsedAt) },
           {
             key: 'actions', label: '', searchable: false,
             render: (c: Connection) => (
-              <button
+              <Button
+                variant="ghost"
+                size="icon-sm"
                 aria-label={`Disconnect ${c.clientName || 'client'}`}
                 onClick={(e) => { e.stopPropagation(); openDisconnect(c); }}
-                className="text-white/40 hover:text-red-400 transition-colors"
+                className="text-muted-foreground hover:text-destructive"
               >
-                <Trash2 size={14} />
-              </button>
+                <Trash2 />
+              </Button>
             ),
           },
         ]}
         rows={connections}
         emptyMessage="No connected clients yet."
       />
+      </Section>
 
       {/* Generate modal */}
       <AdminModal isOpen={modal === 'add'} onClose={() => setModal(null)} title="Generate Token">
         <div className="space-y-4">
-          <div>
-            <label className="block text-xs text-white/50 mb-1">Token name (optional)</label>
-            <input
+          <Field>
+            <FieldLabel htmlFor="token-name">Token name (optional)</FieldLabel>
+            <Input
+              id="token-name"
               type="text"
               value={tokenName}
               onChange={e => setTokenName(e.target.value)}
               placeholder="e.g. Claude Desktop"
-              className="w-full bg-[#0d1117] border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-white/30 focus:outline-none focus:border-[#00CFFF]/50"
             />
-          </div>
-          <div className="flex justify-end gap-3 pt-2">
-            <button onClick={() => setModal(null)} className="px-4 py-2 text-sm text-white/50 hover:text-white transition-colors">Cancel</button>
-            <button onClick={generate} disabled={saving} className="px-4 py-2 text-sm bg-[#00CFFF] text-black font-medium rounded-lg hover:bg-[#00CFFF]/90 transition-colors disabled:opacity-50">{saving ? 'Generating…' : 'Generate'}</button>
+          </Field>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button>
+            <Button onClick={generate} disabled={saving}>{saving ? 'Generating…' : 'Generate'}</Button>
           </div>
         </div>
       </AdminModal>
@@ -224,48 +238,50 @@ export default function AdminTokens() {
       {/* Reveal modal — shown once */}
       <AdminModal isOpen={modal === 'reveal'} onClose={() => setModal(null)} title="Your New Token">
         <div className="space-y-4">
-          <p className="text-sm text-amber-400">
+          <p className="text-sm rounded-(--radius-control) border border-caution-border bg-caution-surface text-caution-foreground p-3">
             Copy this token now — it won't be shown again.
           </p>
           <div className="flex gap-2 items-center">
-            <code className="flex-1 px-3 py-2 rounded bg-black/40 text-green-300 text-sm font-mono break-all select-all">
+            <code className="flex-1 px-3 py-2 rounded-(--radius-control) bg-muted text-foreground text-sm font-mono break-all select-all">
               {newToken}
             </code>
-            <button
+            <Button
+              variant="outline"
+              size="icon"
               onClick={handleCopy}
-              className="shrink-0 p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white/70 hover:text-white transition-colors"
+              className="shrink-0"
               title="Copy to clipboard"
             >
-              {copied ? <Check className="w-4 h-4 text-green-400" /> : <Copy className="w-4 h-4" />}
-            </button>
+              {copied ? <Check className="text-success-icon" /> : <Copy />}
+            </Button>
           </div>
           <div className="flex justify-end pt-2">
-            <button onClick={() => setModal(null)} className="px-4 py-2 text-sm bg-[#00CFFF] text-black font-medium rounded-lg hover:bg-[#00CFFF]/90 transition-colors">Done</button>
+            <Button onClick={() => setModal(null)}>Done</Button>
           </div>
         </div>
       </AdminModal>
 
       {/* Revoke modal */}
       <AdminModal isOpen={modal === 'revoke'} onClose={() => setModal(null)} title="Revoke Token">
-        <p className="text-sm text-white/70 mb-6">
-          Revoke <span className="text-white font-medium">{selectedToken?.name || 'this token'}</span>? Any client using it will lose access immediately. This cannot be undone.
+        <p className="text-sm text-muted-foreground mb-6">
+          Revoke <span className="text-foreground font-medium">{selectedToken?.name || 'this token'}</span>? Any client using it will lose access immediately. This cannot be undone.
         </p>
-        <div className="flex justify-end gap-3">
-          <button onClick={() => setModal(null)} className="px-4 py-2 text-sm text-white/50 hover:text-white transition-colors">Cancel</button>
-          <button onClick={confirmRevoke} disabled={saving} className="px-4 py-2 text-sm bg-red-500 text-white font-medium rounded-lg hover:bg-red-600 transition-colors disabled:opacity-50">{saving ? 'Revoking…' : 'Revoke'}</button>
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button>
+          <Button variant="destructive" onClick={confirmRevoke} disabled={saving}>{saving ? 'Revoking…' : 'Revoke'}</Button>
         </div>
       </AdminModal>
 
       {/* Disconnect modal */}
       <AdminModal isOpen={modal === 'disconnect'} onClose={() => setModal(null)} title="Disconnect Client">
-        <p className="text-sm text-white/70 mb-6">
-          Disconnect <span className="text-white font-medium">{selectedConnection?.clientName || 'this client'}</span>? It will need to sign in again to regain access.
+        <p className="text-sm text-muted-foreground mb-6">
+          Disconnect <span className="text-foreground font-medium">{selectedConnection?.clientName || 'this client'}</span>? It will need to sign in again to regain access.
         </p>
-        <div className="flex justify-end gap-3">
-          <button onClick={() => setModal(null)} className="px-4 py-2 text-sm text-white/50 hover:text-white transition-colors">Cancel</button>
-          <button onClick={confirmDisconnect} disabled={saving} className="px-4 py-2 text-sm bg-red-500 text-white font-medium rounded-lg hover:bg-red-600 transition-colors disabled:opacity-50">{saving ? 'Disconnecting…' : 'Disconnect'}</button>
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button>
+          <Button variant="destructive" onClick={confirmDisconnect} disabled={saving}>{saving ? 'Disconnecting…' : 'Disconnect'}</Button>
         </div>
       </AdminModal>
-    </div>
+    </Page>
   );
 }

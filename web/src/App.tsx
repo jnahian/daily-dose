@@ -1,4 +1,4 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useLayoutEffect } from "react";
 import { Routes, Route, useLocation, Navigate } from "react-router";
 import { AnimatePresence } from "framer-motion";
 import { ThemeProvider } from "./context/ThemeContext";
@@ -38,6 +38,12 @@ const AdminMcpUsage = lazy(() => import('./pages/admin/McpUsage'));
 function App() {
   const location = useLocation();
   const isAdminRoute = location.pathname === '/admin' || location.pathname.startsWith('/admin/');
+
+  // Scopes the Hovera theme (src/admin-theme.css) to the admin panel. It sits on
+  // <html> because dialogs and menus portal to <body>, outside any wrapper.
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle('admin', isAdminRoute);
+  }, [isAdminRoute]);
 
   if (isAdminRoute) {
     return (

@@ -1,62 +1,70 @@
-import { ChevronDown, LogOut } from 'lucide-react';
-import { useState } from 'react';
+import { Check, ChevronDown, LogOut } from 'lucide-react';
 import { useAdminAuth, adminLogout } from '../../hooks/useAdminAuth';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Separator } from '@/components/ui/separator';
+import { SidebarTrigger } from '@/components/ui/sidebar';
 
 export function AdminTopBar() {
   const { user, organizations, activeOrgId, setActiveOrgId, isSuperAdmin } = useAdminAuth();
-  const [orgMenuOpen, setOrgMenuOpen] = useState(false);
   const activeOrg = organizations.find(o => o.id === activeOrgId);
 
   return (
-    <header className="h-14 border-b border-white/10 px-6 flex items-center justify-between bg-[#0d1117]">
-      <div className="relative">
+    <header className="h-12 shrink-0 border-b border-divider px-3 flex items-center justify-between gap-2">
+      <div className="flex items-center gap-2 min-w-0">
+        <SidebarTrigger />
         {organizations.length > 0 && (
-          <button
-            onClick={() => setOrgMenuOpen(o => !o)}
-            className="flex items-center gap-2 text-sm text-white/80 hover:text-white px-3 py-1.5 rounded-lg hover:bg-white/5 transition-colors"
-          >
-            {activeOrg?.name || (isSuperAdmin ? 'All Organizations' : 'Select org')}
-            <ChevronDown size={14} />
-          </button>
-        )}
-        {orgMenuOpen && (
-          <div className="absolute top-full left-0 mt-1 bg-[#161b22] border border-white/10 rounded-lg shadow-xl z-50 min-w-48">
-            {isSuperAdmin && (
-              <button
-                onClick={() => { setActiveOrgId(null); setOrgMenuOpen(false); }}
-                className={`w-full text-left px-4 py-2.5 text-sm hover:bg-white/5 transition-colors border-b border-white/10 ${
-                  activeOrgId === null ? 'text-[#00CFFF]' : 'text-white/80'
-                }`}
-              >
-                All Organizations
-              </button>
-            )}
-            {organizations.map(org => (
-              <button
-                key={org.id}
-                onClick={() => { setActiveOrgId(org.id); setOrgMenuOpen(false); }}
-                className={`w-full text-left px-4 py-2.5 text-sm hover:bg-white/5 transition-colors ${
-                  org.id === activeOrgId ? 'text-[#00CFFF]' : 'text-white/80'
-                }`}
-              >
-                {org.name}
-                <span className="text-white/30 text-xs ml-2">{org.role}</span>
-              </button>
-            ))}
-            {isSuperAdmin && <div className="border-t border-white/10 px-4 py-2 text-xs text-white/30">Super Admin</div>}
-          </div>
+          <>
+            <Separator orientation="vertical" className="h-4!" />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm">
+                  {activeOrg?.name || (isSuperAdmin ? 'All Organizations' : 'Select org')}
+                  <ChevronDown />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="min-w-48">
+                {isSuperAdmin && (
+                  <>
+                    <DropdownMenuItem onSelect={() => setActiveOrgId(null)}>
+                      All Organizations
+                      {activeOrgId === null && <Check className="ml-auto" />}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+                {organizations.map(org => (
+                  <DropdownMenuItem key={org.id} onSelect={() => setActiveOrgId(org.id)}>
+                    {org.name}
+                    <span className="text-muted-foreground text-xs">{org.role}</span>
+                    {org.id === activeOrgId && <Check className="ml-auto" />}
+                  </DropdownMenuItem>
+                ))}
+                {isSuperAdmin && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel>Super Admin</DropdownMenuLabel>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
         )}
       </div>
 
-      <div className="flex items-center gap-3">
-        <span className="text-sm text-white/60">{user?.name}</span>
-        <button
-          onClick={() => adminLogout()}
-          className="flex items-center gap-1.5 text-sm text-white/40 hover:text-white/80 transition-colors"
-        >
-          <LogOut size={14} />
+      <div className="flex items-center gap-2">
+        <span className="text-sm text-muted-foreground">{user?.name}</span>
+        <Button variant="ghost" size="sm" onClick={() => adminLogout()}>
+          <LogOut />
           Logout
-        </button>
+        </Button>
       </div>
     </header>
   );
