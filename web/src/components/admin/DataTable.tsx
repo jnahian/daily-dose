@@ -15,7 +15,13 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { FilterBar, FilterBarSearch, FilterChip } from '@/components/ui/filter-bar';
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 interface Column<T> {
@@ -512,18 +518,26 @@ export function DataTable<T extends { id: string }>({
           </span>
           <div className="flex items-center gap-1">
             {rows.length > PAGE_SIZES[0] && (
-              <NativeSelect
-                size="sm"
-                className="mr-1"
-                aria-label="Rows per page"
-                value={pageSize}
-                onChange={e => {
-                  const n = Number(e.target.value);
-                  patch({ size: n === initialPageSize ? null : String(n), page: null });
-                }}
-              >
-                {PAGE_SIZES.map(n => <NativeSelectOption key={n} value={n}>{n} / page</NativeSelectOption>)}
-              </NativeSelect>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" className="mr-1 tabular-nums" aria-label={`Rows per page: ${pageSize}`}>
+                    {pageSize} / page
+                    <ChevronsUpDown aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-auto min-w-32">
+                  <DropdownMenuRadioGroup
+                    value={String(pageSize)}
+                    onValueChange={value =>
+                      patch({ size: Number(value) === initialPageSize ? null : value, page: null })
+                    }
+                  >
+                    {PAGE_SIZES.map(n => (
+                      <DropdownMenuRadioItem key={n} value={String(n)}>{n} / page</DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
             {pageCount > 1 && (
               <>
